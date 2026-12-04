@@ -9,7 +9,7 @@ import { describeError, describeProgress } from "@/ui/messages";
 
 describe("LD-2xx: render smoke tests", () => {
   it("renders the app shell with the intro when disconnected", () => {
-    const html = renderToStaticMarkup(<App />);
+    const html = renderToStaticMarkup(<App demo />);
     expect(html).toContain("Consult Scan");
     expect(html).toContain("Getting started");
   });

@@ -2,6 +2,15 @@
 
 [![CI](https://github.com/vitalii-zalyva/consult-scan/actions/workflows/ci.yml/badge.svg)](https://github.com/vitalii-zalyva/consult-scan/actions/workflows/ci.yml)
 
+The **Vehicle** selector switches between the 1996 Pathfinder R50 (VG33E) and the 1998 Maxima A32
+(VQ30DE) while disconnected. The app remembers the selection and defaults to Pathfinder in local builds.
+The Pathfinder profile uses a Nissan CONSULT-I adapter
+to identify the engine ECU and show common sensor readings using generic CONSULT-I scaling. The
+app displays other supported registers as raw bytes and can export traffic logs. Sensor scaling
+and fault-code decoding still need validation on a real VG33E ECU.
+
+The public demo defaults to Maxima with the simulator selected. Set `VITE_PUBLIC_DEMO=1` to run it locally.
+
 Nissan **Consult-I** diagnostics in the browser. It talks to the engine ECU of a 1998 Nissan Maxima (A32, VQ30DE)
 over a 14-pin Consult USB cable, shows every live value the ECU reports, flags values outside the service-manual
 reference ranges, and reads and clears fault codes. No install, no backend: Chrome or Edge on macOS (or Windows).
@@ -19,9 +28,8 @@ are part of the test suite.
 - **Reference checks:** 28 range rules from the VQ30DE service manual, applied per engine condition (engine off,
   warming up, warm idle, 2000 rpm, driving), judged on a 3 s mean with a 2 s hold so noise does not flicker.
 - **Fault codes:** read, decode and clear (behind a confirmation); 69 codes with names and first checks.
-- **Diagnosis hints:** 19 rules turn live data, history and codes into possible problems (vacuum leak, lazy O2
+- **Diagnosis hints:** 18 rules turn live data, history and codes into possible problems (vacuum leak, lazy O2
   sensor, thermostat, charging, idle control) with the evidence and what to check first.
-- **Cylinder health:** a power balance test (the one active test in the app) and a compression-test log.
 - **Fuel consumption** derived from injector pulse width, with fill-up calibration.
 - **Recording:** CSV export of live data and a raw traffic log of every byte on the wire.
 
@@ -55,10 +63,6 @@ Some details that came out of the real car:
 - **The recordings corrected the register map.** The generic register table did not fit this ECU. REF rpm is a period,
   not a speed, load has a fraction byte, and a fault-code byte is two hex digits. Registers that still contradict the
   data are tagged "suspect" and kept out of checks and calculations (spec 013).
-- **Safety first for the active test.** The power balance test cuts one cylinder at a time (`0A 88`). It runs only
-  through `PowerBalanceRunner`: warm idle, stationary, explicit confirmation, cuts of at most 4 s, and a restore of all
-  cylinders on every exit path, including disconnect, Stop and an ECU that ignores the restore. Every other active test
-  is out of scope.
 
 ## Testing
 
@@ -90,14 +94,9 @@ Choose **USB cable (serial)**, press Connect and pick the `usbserial…` device.
 Development is spec-driven. Every behaviour starts as requirements with IDs in [`specs/`](specs/README.md), and code
 and tests reference those IDs (`// CY-203`, test names like `"CY-203: requested cut length is clamped"`).
 
-The project was built with Claude Code as a coding assistant, set up with guardrails from the start:
-
-- [`CLAUDE.md`](CLAUDE.md): the working agreement, code structure and the safety rules for car-facing code.
-- **Hooks** ([`.claude/settings.json`](.claude/settings.json), [`.claude/hooks/`](.claude/hooks)): an ECU safety guard
-  that blocks edits adding ECU write paths outside the reviewed modules, format + lint + typecheck after every edit,
-  tests before a turn can finish, and a git guard (Conventional Commits, no force-push, no secrets or raw car logs in git).
-- **Agents** ([`.claude/agents/`](.claude/agents)): spec writer, implementer, UI implementer, spec reviewer, UI reviewer
-  and a protocol analyst for logs brought back from the car.
+See [repository guidelines](AGENTS.md) for development and ECU command rules, the [spec workflow](docs/spec-driven-development.md)
+for requirement and test traceability, and the [Maxima test-session guide](docs/car-test-session.md) for recording and reviewing
+real-car data.
 
 ## Limitations
 

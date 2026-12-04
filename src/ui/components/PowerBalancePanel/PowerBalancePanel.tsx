@@ -7,7 +7,7 @@ import { cylinderStore, powerBalanceCsv } from "@/logging/cylinder-store";
 import type { PbPhase } from "@/protocol/power-balance-runner";
 import { PowerBalanceRunner } from "@/protocol/power-balance-runner";
 import { createCx } from "@/ui/lib";
-import { fmt, m } from "@/ui/messages";
+import { cylinderMessages, fmt, m } from "@/ui/messages";
 
 import { Bars } from "./Bars";
 import styles from "./PowerBalancePanel.module.css";
@@ -17,7 +17,7 @@ const cx = createCx(styles);
 
 /** CY-401..403: power balance test UI with interlocks, live progress and results. */
 export function PowerBalancePanel({ session, connected, isEngine, onResult }: PowerBalancePanelProps) {
-  const t = m.cyl;
+  const t = cylinderMessages;
   const [dryRun, setDryRun] = useState(() => !cylinderStore.fullRunDone());
   const [rounds, setRounds] = useState(1);
   const [odometer, setOdometer] = useState("");

@@ -1,3 +1,4 @@
+export const VEHICLE_PROFILE_KEY = "consult.vehicle.profile";
 export const FUEL_SETTINGS_KEY = "consult.fuel.settings";
 export const FUEL_TRIP_KEY = "consult.fuel.trip";
 export const TRIP_SAVE_MS = 5000;

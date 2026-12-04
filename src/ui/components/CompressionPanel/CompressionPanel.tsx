@@ -11,9 +11,9 @@ import {
   UNIT_DIGITS,
 } from "@/analysis/compression";
 import { downloadText, timestampForFile } from "@/logging/csv";
-import { compressionCsv, cylinderStore } from "@/logging/cylinder-store";
+import { compressionCsv, cylinderStore, pathfinderCompressionStore } from "@/logging/cylinder-store";
 import { createCx } from "@/ui/lib";
-import { fmt, m, unitLabel } from "@/ui/messages";
+import { cylinderMessages, fmt, unitLabel } from "@/ui/messages";
 
 import styles from "./CompressionPanel.module.css";
 import { UNIT_KEY } from "./constants";
@@ -24,12 +24,15 @@ const cx = createCx(styles);
 /** CY-5xx: manual compression entries, evaluation against spec, history. */
 export function CompressionPanel({
   onChange,
+  pathfinder = false,
 }: {
+  pathfinder?: boolean;
   onChange: (entries: CompressionEntry[], spec: CompressionSpec) => void;
 }) {
-  const t = m.cyl;
-  const [entries, setEntries] = useState<CompressionEntry[]>(() => cylinderStore.compression());
-  const [spec, setSpecState] = useState<CompressionSpec>(() => cylinderStore.spec());
+  const t = cylinderMessages;
+  const store = pathfinder ? pathfinderCompressionStore : cylinderStore;
+  const [entries, setEntries] = useState<CompressionEntry[]>(() => store.compression());
+  const [spec, setSpecState] = useState<CompressionSpec>(() => store.spec());
   const [unit, setUnitState] = useState<PressureUnit>(loadUnit);
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [readings, setReadings] = useState<string[]>(() => Array<string>(6).fill(""));
@@ -53,7 +56,7 @@ export function CompressionPanel({
   };
   const setSpec = (s: CompressionSpec) => {
     setSpecState(s);
-    cylinderStore.setSpec(s);
+    store.setSpec(s);
     onChange(entries, s);
   };
 
@@ -73,7 +76,7 @@ export function CompressionPanel({
       ...(cranking ? { crankingRpm: Number(cranking) } : {}),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
     };
-    const all = cylinderStore.addCompression(entry);
+    const all = store.addCompression(entry);
     setEntries(all);
     setReadings(Array<string>(6).fill(""));
     setError(null);
@@ -81,7 +84,7 @@ export function CompressionPanel({
   };
 
   const remove = (id: string) => {
-    const all = cylinderStore.removeCompression(id);
+    const all = store.removeCompression(id);
     setEntries(all);
     onChange(all, spec);
   };
@@ -188,7 +191,9 @@ export function CompressionPanel({
             {specInput("standardKpa", t.specStandard)}
             {specInput("minimumKpa", t.specMinimum)}
             {specInput("maxDiffKpa", t.specMaxDiff)}
-            <p className={cx("small muted")}>{t.specNote}</p>
+            <p className={cx("small muted")}>
+              {pathfinder ? "1996 Pathfinder VG33E reference at 300 rpm. Values are in kPa." : t.specNote}
+            </p>
           </div>
         )}
       </div>

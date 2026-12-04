@@ -1,8 +1,3 @@
----
-name: spec-driven-development
-description: Workflow for any feature, fix or behaviour change in this repo — write or update the spec in specs/ first, then plan, tasks, implement with requirement-ID traceability, and verify. Use when the user asks for a new feature, a change in behaviour, or "write a spec".
----
-
 # Spec-driven development
 
 `specs/` is the source of truth. Code implements specs; tests prove requirements.

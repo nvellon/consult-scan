@@ -70,7 +70,8 @@ export function LiveTable({
                               {m.suspect}
                             </span>
                           ) : (
-                            !p.verified && (
+                            !p.verified &&
+                            p.unit !== "raw" && (
                               <span className={cx("tag")} title={m.unverifiedTitle}>
                                 {m.unverified}
                               </span>
@@ -81,7 +82,7 @@ export function LiveTable({
                       <td className={cx("num")}>
                         <span className={cx("dot")} aria-label={ev?.status} />
                         <span className={cx("val")}>{formatValue(p, v)}</span>
-                        <span className={cx("unit")}>{unitLabel(p.unit)}</span>
+                        {v !== undefined && <span className={cx("unit")}>{unitLabel(p.unit)}</span>}
                         <div className={cx("raw")} title={m.rawTitle}>
                           {formatRaw(raw[p.id])}
                         </div>

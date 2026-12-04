@@ -14,6 +14,7 @@ import { UNIT_LIST, UNITS } from "@/protocol/units";
 import type { Transport } from "@/transport/types";
 
 import { HISTORY_LIMIT } from "./constants";
+import { PATHFINDER_PARAMS } from "./pathfinderParams";
 import type { SessionEvents, SessionState, UnitDetection } from "./types";
 
 export class ConsultSession {
@@ -39,6 +40,7 @@ export class ConsultSession {
     readonly transport: Transport,
     private readonly events: SessionEvents = {},
     timings: ConsultTimings = DEFAULT_TIMINGS,
+    private readonly pathfinder = false,
   ) {
     this.client = new ConsultClient(transport, timings);
   }
@@ -81,9 +83,14 @@ export class ConsultSession {
       this.events.onProgress?.({ kind: "detect", unit: unitId, i: i + 1, n: registers.length });
       if (await this.client.probeRegister(reg)) supported.add(reg);
     }
-    let params = paramsForRegisters(supported, unit.params);
+    const pathfinderEngine = this.pathfinder && unitId === "engine";
+    let params = paramsForRegisters(supported, pathfinderEngine ? PATHFINDER_PARAMS : unit.params);
+    if (pathfinderEngine) {
+      const mapped = new Set(registersOf(params));
+      params = [...params, ...[...supported].filter((reg) => !mapped.has(reg)).map(undocumentedParam)];
+    }
     // CP-502: an engine ECU that answers nothing to probes still gets the well-known set.
-    if (!params.length && unitId === "engine") params = PARAMS.filter((p) => p.verified);
+    if (!params.length && unitId === "engine" && !pathfinderEngine) params = PARAMS.filter((p) => p.verified);
     const detection: UnitDetection = { params, undocumented: [] };
     this.detected.set(unitId, detection);
     return detection;

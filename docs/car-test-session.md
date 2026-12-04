@@ -1,11 +1,6 @@
----
-name: car-test-session
-description: Prepare for and analyse a test session on the real car (Maxima A32 VQ30DE). Use when the user is about to connect the cable to the car, or brings back a traffic log / CSV / screenshot from the car and wants it interpreted or turned into fixes.
----
+# Maxima A32 real-car test session
 
-# Real-car test session
-
-The dev machine has no cable or car. Everything on the car is done by the user; you prepare and analyse.
+This checklist applies to the Maxima A32 profile. Record which ECU and vehicle profile were used with each capture.
 
 ## Before the session — give the user this checklist
 

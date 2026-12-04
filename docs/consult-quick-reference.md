@@ -1,11 +1,6 @@
----
-name: consult-protocol
-description: Nissan Consult-I protocol reference (bytes, registers, fault codes, timing) for this repo. Use when changing src/protocol, src/simulator or src/transport, decoding a captured traffic log, or adding registers / fault codes / reference ranges.
----
-
 # Consult-I quick reference
 
-Full reference: `docs/consult-protocol.md`. Authoritative behaviour: `specs/001-consult-protocol/spec.md`.
+Full reference: [Consult-I protocol reference](consult-protocol.md). Authoritative behaviour: [Consult-I protocol spec](../specs/001-consult-protocol/spec.md).
 
 ## Wire
 

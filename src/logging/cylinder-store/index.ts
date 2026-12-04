@@ -1,1 +1,1 @@
-export { compressionCsv, cylinderStore, powerBalanceCsv } from "./cylinderStore";
+export { compressionCsv, cylinderStore, pathfinderCompressionStore, powerBalanceCsv } from "./cylinderStore";

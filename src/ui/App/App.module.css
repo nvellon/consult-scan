@@ -99,18 +99,3 @@ button.rec {
   border-bottom-color: var(--accent);
   font-weight: 600;
 }
-.cyl-section {
-  margin-top: 8px;
-}
-.section-title {
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-  margin: 8px 0;
-}
-.cyl-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-  gap: 16px;
-}

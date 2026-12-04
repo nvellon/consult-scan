@@ -81,7 +81,7 @@ Source: PLMS *Consult Protocol & Commands Issue 6* §4.1.6, *Generic register ta
   (results only, no lasting effect).
 - **Never:** while driving; with more than one cylinder cut; with any active-test register other than 0x88;
   automatically or in the background.
-- CLAUDE.md safety rules will be updated to allow exactly `0A 88 <single bit | 00>` under this spec.
+- The [repository ECU command rules](../../AGENTS.md#specs--ecu-commands) cover exactly `0A 88 <single bit | 00>` under this spec.
 
 ## Simulator (CY-7xx)
 | ID | Requirement |
