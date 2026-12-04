@@ -6,4 +6,3 @@ coverage
 .env*
 .vercel
 logs/
-.claude/settings.local.json

@@ -39,3 +39,11 @@ Use `test/*.test.ts` or `*.test.tsx` for Node tests and `test/*.dom.test.tsx` fo
 ## Commit & Pull Request Guidelines
 
 Follow the history’s Conventional Commit style, such as `fix(registers): correct register decoding`. Include the applicable spec or issue reference and summarize behavior changes and verification in the PR. Add screenshots for visible UI changes. Run `npm run check` and `npm run build` before requesting review.
+
+## Specs & ECU Commands
+
+Use the [spec workflow](docs/spec-driven-development.md) and the [Consult-I quick reference](docs/consult-quick-reference.md) when changing protocol behavior. Cite sources for register scaling and ranges, keep unconfirmed readings provisional, and record what has been verified on the vehicle. See the [Maxima test-session guide](docs/car-test-session.md) for capturing and reviewing real-car data.
+
+- The default ECU command set covers initialization, ECU identification, fault-code reads, register selection, and stream start and stop. Fault-code clearing requires explicit user confirmation.
+- The retained power balance runner is the implementation covered by spec 012. Preserve its single-cylinder mask validation, interlocks, four-second cut limit, and restore-on-exit behavior. Keep ECU writes in the reviewed protocol and transport paths.
+- Other active tests, changes to ECU behavior, and ROM reads require an approved spec that covers the command and its safety implications.

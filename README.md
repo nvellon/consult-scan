@@ -94,14 +94,9 @@ Choose **USB cable (serial)**, press Connect and pick the `usbserial…` device.
 Development is spec-driven. Every behaviour starts as requirements with IDs in [`specs/`](specs/README.md), and code
 and tests reference those IDs (`// CY-203`, test names like `"CY-203: requested cut length is clamped"`).
 
-The project was built with Claude Code as a coding assistant, set up with guardrails from the start:
-
-- [`CLAUDE.md`](CLAUDE.md): the working agreement, code structure and the safety rules for car-facing code.
-- **Hooks** ([`.claude/settings.json`](.claude/settings.json), [`.claude/hooks/`](.claude/hooks)): an ECU safety guard
-  that blocks edits adding ECU write paths outside the reviewed modules, format + lint + typecheck after every edit,
-  tests before a turn can finish, and a git guard (Conventional Commits, no force-push, no secrets or raw car logs in git).
-- **Agents** ([`.claude/agents/`](.claude/agents)): spec writer, implementer, UI implementer, spec reviewer, UI reviewer
-  and a protocol analyst for logs brought back from the car.
+See [repository guidelines](AGENTS.md) for development and ECU command rules, the [spec workflow](docs/spec-driven-development.md)
+for requirement and test traceability, and the [Maxima test-session guide](docs/car-test-session.md) for recording and reviewing
+real-car data.
 
 ## Limitations
 

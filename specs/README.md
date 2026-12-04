@@ -1,6 +1,6 @@
 # Specs index
 
-Workflow: `.claude/skills/spec-driven-development/SKILL.md`. Statuses: draft → approved → implemented → verified-on-car.
+Workflow: [Spec-driven development](../docs/spec-driven-development.md). Statuses: draft → approved → implemented → verified-on-car.
 
 | # | Spec | Prefix | Status |
 |---|---|---|---|
