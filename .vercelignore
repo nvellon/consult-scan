@@ -1,6 +1,0 @@
-node_modules
-dist
-logs
-.vercel
-.env*
-*.log

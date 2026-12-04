@@ -1,110 +1,67 @@
 # Consult Scan
 
-[![CI](https://github.com/vitalii-zalyva/consult-scan/actions/workflows/ci.yml/badge.svg)](https://github.com/vitalii-zalyva/consult-scan/actions/workflows/ci.yml)
+Consult Scan is a browser-based Nissan CONSULT-I diagnostic app for the **1996 Pathfinder R50 (VG33E)**
+and **1998 Maxima A32 (VQ30DE)**. It runs in Chrome or Edge and connects through a CONSULT-I USB adapter
+using Web Serial or WebUSB. The app has no backend.
 
-The **Vehicle** selector switches between the 1996 Pathfinder R50 (VG33E) and the 1998 Maxima A32
-(VQ30DE) while disconnected. The app remembers the selection and defaults to Pathfinder in local builds.
-The Pathfinder profile uses a Nissan CONSULT-I adapter
-to identify the engine ECU and show common sensor readings using generic CONSULT-I scaling. The
-app displays other supported registers as raw bytes and can export traffic logs. Sensor scaling
-and fault-code decoding still need validation on a real VG33E ECU.
+Use the **Vehicle** selector while disconnected. The app remembers your selection in browser storage.
+A fresh local build defaults to Pathfinder. A fresh public demo build defaults to Maxima with the simulator selected.
 
-The public demo defaults to Maxima with the simulator selected. Set `VITE_PUBLIC_DEMO=1` to run it locally.
+## Vehicle profiles
 
-Nissan **Consult-I** diagnostics in the browser. It talks to the engine ECU of a 1998 Nissan Maxima (A32, VQ30DE)
-over a 14-pin Consult USB cable, shows every live value the ECU reports, flags values outside the service-manual
-reference ranges, and reads and clears fault codes. No install, no backend: Chrome or Edge on macOS (or Windows).
+- **Pathfinder R50:** Reads the engine ECU identification, probes for supported registers, and streams live
+  engine data. The dashboard shows decoded readings alongside their raw hex bytes and marks interpretations
+  as provisional. Supported registers without a decoder are shown as raw bytes. A connection was verified
+  on ECU `23710-1W110` (ROM `0084`) using Chrome on macOS and a direct FTDI connection.
+  See the [Pathfinder vehicle context](CONTEXT.md) for captures and decoding notes.
+- **Maxima A32:** Shows live data with raw hex and trends, VQ30DE reference checks, diagnostic hints, and
+  fuel consumption estimates with fill-up calibration. It can discover supported A/T and climate units,
+  read fault codes, and clear them with confirmation where supported. This profile was tested on ECU
+  `23710-44U01` and includes a built-in simulator.
 
-**Live demo:** https://consult-scan.vercel.app. Press **Start demo** to run it against the built-in simulated ECU,
-so no cable is needed.
-
-A pet project, tested on the real car: ECU `23710-44U01`, key-on and warm-idle sessions recorded on 2026-10-13
-are part of the test suite.
-
-## What it does
-
-- **Live data:** 44 engine parameters plus A/T and climate units, decoded from raw register bytes, with raw hex
-  and a 30 s trend per value. Registers the ECU does not support are detected and skipped.
-- **Reference checks:** 28 range rules from the VQ30DE service manual, applied per engine condition (engine off,
-  warming up, warm idle, 2000 rpm, driving), judged on a 3 s mean with a 2 s hold so noise does not flicker.
-- **Fault codes:** read, decode and clear (behind a confirmation); 69 codes with names and first checks.
-- **Diagnosis hints:** 18 rules turn live data, history and codes into possible problems (vacuum leak, lazy O2
-  sensor, thermostat, charging, idle control) with the evidence and what to check first.
-- **Fuel consumption** derived from injector pulse width, with fill-up calibration.
-- **Recording:** CSV export of live data and a raw traffic log of every byte on the wire.
-
-## How it works
-
-```
-src/transport/   web-serial/, webusb-ftdi/ (fallback), simulator/, byte-queue/ + the Transport interface
-src/protocol/    consult/ (wire client), registers/ (map + decoders), fault-codes/, units/, session/,
-                 power-balance-runner/
-src/simulator/   fake-ecu/ (byte-accurate fake ECU), engine-model/ (VQ30DE behaviour)
-src/analysis/    conditions/, reference-ranges/, evaluate/, diagnosis/, fuel/, power-balance/, compression/
-src/logging/     csv/, cylinder-store/
-src/ui/          App/, components/<Name>/, messages/ (all UI text), lib/, styles/
-```
-
-Layering is strict: `ui → protocol/session → protocol/consult → transport`. The protocol layer never touches the
-DOM or `navigator`. It emits structured progress events and error codes, and the UI turns them into text.
-
-Every module is a folder with an `index.ts` barrel, `src/transport/types.ts` and `constants.ts` next to the logic, and other modules
-import it as `@/protocol/registers`, never its internals. React components live in their own folders with a CSS
-module and a `NameProps` type. ESLint enforces the import rules.
-
-The wire protocol is 9600 8N1 request/response: init `FF FF EF`, the ECU echoes each command byte bit-inverted,
-`5A rr` adds a register to the stream, `F0` starts frames (`FF <len> <data>`), `30` stops. Fault codes come from `D1`,
-the part number from `D0`. See [docs/consult-protocol.md](docs/consult-protocol.md).
-
-Some details that came out of the real car:
-
-- **Two cable paths.** Web Serial uses the macOS driver. Cables with a custom USB ID are not bound by that driver,
-  so a WebUSB transport talks to the FTDI chip directly (baud divisor, modem-status bytes in every packet).
-- **The recordings corrected the register map.** The generic register table did not fit this ECU. REF rpm is a period,
-  not a speed, load has a fraction byte, and a fault-code byte is two hex digits. Registers that still contradict the
-  data are tagged "suspect" and kept out of checks and calculations (spec 013).
-
-## Testing
-
-```sh
-npm run check       # typecheck, ESLint, Prettier, Vitest (CI runs this and the build)
-```
-
-- **Real ECU replay:** a recorded byte log (OpenConsult) is replayed through the protocol client.
-- **Real car data:** CSV recordings from the A32 are replayed through evaluation and the corrected decoders.
-- **Simulator:** the fake ECU answers byte for byte like a real one, including streams, stop handling,
-  unsupported registers and fault injection (ignored STOP, ignored restore, stall on cut). The power balance runner
-  is tested against it on every abort path.
-- **UI:** static render checks plus interaction tests with Testing Library (connect, confirm before clearing codes).
+Both profiles offer **Record CSV** for sampled live values and **Save traffic log** for recent transmitted
+and received bytes in hex. The CSV does not include a separate raw hex column for every decoded reading.
+The traffic log retains up to 4,000 lines, including its header.
 
 ## Run locally
 
+Use Node.js 22 to match CI.
+
 ```sh
-npm install
-npm run dev         # open the printed URL in Chrome or Edge
+npm ci
+npm run dev
 ```
 
-Choose **USB cable (serial)**, press Connect and pick the `usbserial…` device. If it does not show up, try
-**USB cable (direct FTDI)**. Without a cable, choose **Simulator**.
+Open the URL printed by Vite in Chrome or Edge. Select your vehicle, choose **USB cable (serial)**,
+then click **Connect** and select the adapter. If the adapter does not appear in the serial picker,
+try **USB cable (direct FTDI)** with a compatible FTDI adapter. Direct FTDI is the verified connection
+path for the Pathfinder above.
 
-`VITE_PUBLIC_DEMO=1 npm run build` produces the public demo build (the one deployed to Vercel).
+To try the app without a cable, select **Maxima A32** and **Simulator**, then click **Connect**.
+To run the demo configuration locally, use `VITE_PUBLIC_DEMO=1 npm run dev` and click **Start demo**.
+If the browser remembers Pathfinder, switch to Maxima first. To build the demo, run
+`VITE_PUBLIC_DEMO=1 npm run build`.
 
-## How it was built
+## Development
 
-Development is spec-driven. Every behaviour starts as requirements with IDs in [`specs/`](specs/README.md), and code
-and tests reference those IDs (`// CY-203`, test names like `"CY-203: requested cut length is clamped"`).
+The app uses React, TypeScript, and Vite. The UI calls the protocol session, which uses the CONSULT-I
+client and the selected transport. The protocol layer is independent of browser APIs.
 
-See [repository guidelines](AGENTS.md) for development and ECU command rules, the [spec workflow](docs/spec-driven-development.md)
-for requirement and test traceability, and the [Maxima test-session guide](docs/car-test-session.md) for recording and reviewing
-real-car data.
+- `src/ui/` contains the dashboard and controls.
+- `src/protocol/` handles ECU sessions, wire framing, and register decoding.
+- `src/transport/` handles Web Serial, WebUSB, and simulator I/O.
+- `src/analysis/`, `src/logging/`, and `src/simulator/` handle diagnostic calculations, recordings,
+  and ECU simulation.
+- `test/` contains tests and recorded fixtures, including real ECU traffic and Maxima CSV recordings.
 
-## Limitations
+```sh
+npm run check  # TypeScript, ESLint, Prettier, and Vitest
+npm run build  # TypeScript and Vite production build
+```
 
-- Tested on one car and one ECU. Other Consult-I ECUs should work for the generic registers, but the reference ranges
-  are for the VQ30DE.
-- Most reference ranges come from US service-manual sources and are marked unverified for this European car. Treat
-  highlights as hints, not verdicts.
-- Do not use the app while driving.
+See the [repository guidelines](AGENTS.md), [development context](APP_CONTEXT.md),
+[CONSULT-I protocol notes](docs/consult-protocol.md), and [feature specs](specs/README.md).
+The [Maxima test-session guide](docs/car-test-session.md) covers recording and reviewing vehicle data.
 
 ## License
 
