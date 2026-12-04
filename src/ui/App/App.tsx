@@ -10,7 +10,6 @@ import { VQ30DE_RULES } from "@/analysis/reference-ranges";
 import { rulesWithout, suspectParams } from "@/analysis/suspect-registers";
 import { PUBLIC_DEMO } from "@/config";
 import { downloadText, timestampForFile, toCsv } from "@/logging/csv";
-import { cylinderStore } from "@/logging/cylinder-store";
 import type { FaultCodeReading } from "@/protocol/fault-codes";
 import type { SessionState } from "@/protocol/session";
 import { ConsultSession } from "@/protocol/session";
@@ -22,7 +21,6 @@ import { WebSerialTransport } from "@/transport/web-serial";
 import { WebUsbFtdiTransport } from "@/transport/webusb-ftdi";
 import {
   BitsPanel,
-  CompressionPanel,
   CoveragePanel,
   DemoBanner,
   DiagnosisPanel,
@@ -30,7 +28,6 @@ import {
   FuelPanel,
   Intro,
   LiveTable,
-  PowerBalancePanel,
   SimulatorPanel,
 } from "@/ui/components";
 import { createCx } from "@/ui/lib";
@@ -44,17 +41,28 @@ import {
   TREND_WINDOW_MS,
   TRIP_SAVE_MS,
   UI_REFRESH_MS,
+  VEHICLE_PROFILE_KEY,
 } from "./constants";
-import { cylinderEvidence } from "./cylinderEvidence";
 import { loadJson, restoreDeepScan, saveJson } from "./storage";
 
 const cx = createCx(styles);
 
+type VehicleProfile = "pathfinder" | "maxima";
+
+function defaultSource(profile: VehicleProfile, demo: boolean): TransportKind {
+  if ((!demo || profile === "pathfinder") && WebSerialTransport.isSupported()) return "web-serial";
+  return profile === "pathfinder" ? "web-usb-ftdi" : "simulator";
+}
+
 export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
-  // DM-103: the public demo starts on the simulator; the cable stays selectable.
-  const [source, setSource] = useState<TransportKind>(
-    !demo && WebSerialTransport.isSupported() ? "web-serial" : "simulator",
-  );
+  const [profile, setProfile] = useState<VehicleProfile>(() => {
+    const fallback = demo ? "maxima" : "pathfinder";
+    const { profile } = loadJson(VEHICLE_PROFILE_KEY, { profile: fallback });
+    return profile === "pathfinder" || profile === "maxima" ? profile : fallback;
+  });
+  const pathfinder = profile === "pathfinder";
+  const [source, setSource] = useState<TransportKind>(() => defaultSource(profile, demo));
+  const [requesting, setRequesting] = useState(false);
   const [session, setSession] = useState<ConsultSession | null>(null);
   const [state, setState] = useState<SessionState>("disconnected");
   const [message, setMessage] = useState("");
@@ -71,13 +79,6 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
   const fuelSettingsRef = useRef(fuelSettings);
   const trip = useRef<TripState>({ ...loadJson(FUEL_TRIP_KEY, emptyTrip()), lastT: undefined });
   const lastTripSave = useRef(0);
-  const [cylinders, setCylinders] = useState(() =>
-    cylinderEvidence(
-      cylinderStore.powerBalance().find((r) => !r.dryRun),
-      cylinderStore.compression(),
-      cylinderStore.spec(),
-    ),
-  );
 
   const setFuelSettings = (s: FuelSettings) => {
     fuelSettingsRef.current = s;
@@ -99,6 +100,7 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
 
   const connect = async (kind: TransportKind = source) => {
     setMessage("");
+    setRequesting(true);
     let transport: Transport & { describe(): string };
     try {
       transport =
@@ -110,6 +112,8 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
     } catch (err) {
       setMessage(describeError(err));
       return;
+    } finally {
+      setRequesting(false);
     }
     traffic.current = [`# ${new Date().toISOString()} ${transport.describe()}`];
     statusFilter.current = new StatusFilter();
@@ -118,29 +122,35 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
       traffic.current.push(line);
       if (traffic.current.length > TRAFFIC_LIMIT) traffic.current.splice(1, traffic.current.length - TRAFFIC_LIMIT);
     };
-    const s = new ConsultSession(transport, {
-      onState: (st, msg) => {
-        setState(st);
-        if (msg) setMessage(msg);
+    const s = new ConsultSession(
+      transport,
+      {
+        onState: (st, msg) => {
+          setState(st);
+          if (msg) setMessage(msg);
+        },
+        onProgress: (p) => setMessage(describeProgress(p)),
+        onSample: (sample) => {
+          recordingRef.current?.push(sample);
+          if (pathfinder || s.unit !== "engine") return;
+          addToTrip(trip.current, sample.t, sample.values, fuelSettingsRef.current);
+          if (sample.t - lastTripSave.current > TRIP_SAVE_MS) {
+            lastTripSave.current = sample.t;
+            saveJson(FUEL_TRIP_KEY, { ...trip.current, lastT: undefined });
+          }
+        },
       },
-      onProgress: (p) => setMessage(describeProgress(p)),
-      onSample: (sample) => {
-        recordingRef.current?.push(sample);
-        if (s.unit !== "engine") return;
-        addToTrip(trip.current, sample.t, sample.values, fuelSettingsRef.current);
-        if (sample.t - lastTripSave.current > TRIP_SAVE_MS) {
-          lastTripSave.current = sample.t;
-          saveJson(FUEL_TRIP_KEY, { ...trip.current, lastT: undefined });
-        }
-      },
-    });
+      undefined,
+      pathfinder,
+    );
     setSession(s);
     setCodes(null);
     try {
       await s.connect();
-      restoreDeepScan(s);
+      if (!pathfinder) restoreDeepScan(s);
       setMessage(m.connectedVia(transport.describe()));
-      setCodes(await s.readFaultCodes());
+      if (!pathfinder) setCodes(await s.readFaultCodes());
+      if (pathfinder && !s.params.length) setMessage(m.pathfinder.noRegisters);
       await s.startStreaming();
     } catch (err) {
       setMessage(describeError(err));
@@ -152,9 +162,13 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
     void connect("simulator");
   };
 
-  const disconnect = async () => {
-    await session?.disconnect();
-    setSession(null);
+  const selectVehicle = (vehicle: VehicleProfile) => {
+    setProfile(vehicle);
+    saveJson(VEHICLE_PROFILE_KEY, { profile: vehicle });
+    setMessage("");
+    if (source === "simulator" || (source === "web-usb-ftdi" && !WebUsbFtdiTransport.isSupported())) {
+      setSource(defaultSource(vehicle, demo));
+    }
   };
 
   const toggleRecording = () => {
@@ -169,6 +183,12 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
       recordingRef.current = [];
       setRecording(recordingRef.current);
     }
+  };
+
+  const disconnect = async () => {
+    await session?.disconnect();
+    if (recordingRef.current) toggleRecording();
+    setSession(null);
   };
 
   const selectUnit = async (unit: UnitId) => {
@@ -191,7 +211,7 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
   // RC-101..105: per-ECU suspect registers get no ranges.
   const partNumber = session?.partNumber;
   const suspect = useMemo(() => (isEngine ? suspectParams(partNumber) : new Map()), [partNumber, isEngine]);
-  const rules = useMemo(() => rulesWithout(VQ30DE_RULES, suspect), [suspect]);
+  const rules = useMemo(() => (pathfinder ? [] : rulesWithout(VQ30DE_RULES, suspect)), [pathfinder, suspect]);
   // RR-305: hold a new status 2 s before showing it.
   const evaluations = statusFilter.current.update(
     evaluateAll(judged, condition, rules),
@@ -203,8 +223,8 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
   const connected = state === "idle" || state === "streaming" || state === "busy";
   // DX-101: engine-only; codes shown are the engine ECU's while on the engine tab.
   const diagnosis =
-    session && connected && isEngine
-      ? diagnose({ samples: session.history, latest: values, codes, fuel: fuelSettings, cylinders })
+    !pathfinder && session && connected && isEngine
+      ? diagnose({ samples: session.history, latest: values, codes, fuel: fuelSettings })
       : null;
   const sim = session?.transport instanceof SimulatorTransport ? session.transport.ecu : null;
 
@@ -213,15 +233,25 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
       <header className={cx("bar")}>
         <div className={cx("brand")}>
           <strong>Consult Scan</strong>
-          <span className={cx("muted")}>{m.subtitle}</span>
+          <span className={cx("muted")}>{pathfinder ? m.pathfinder.subtitle : m.subtitle}</span>
         </div>
         <div className={cx("conn")}>
+          <select
+            name="vehicle"
+            aria-label={m.vehicle}
+            value={profile}
+            onChange={(e) => selectVehicle(e.target.value === "maxima" ? "maxima" : "pathfinder")}
+            disabled={!!session || requesting}
+          >
+            <option value="pathfinder">{m.vehicles.pathfinder}</option>
+            <option value="maxima">{m.vehicles.maxima}</option>
+          </select>
           <select
             name="source"
             aria-label={m.source}
             value={source}
             onChange={(e) => setSource(e.target.value as TransportKind)}
-            disabled={!!session}
+            disabled={!!session || requesting}
           >
             <option value="web-serial" disabled={!WebSerialTransport.isSupported()}>
               {m.sourceSerial}
@@ -229,25 +259,32 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
             <option value="web-usb-ftdi" disabled={!WebUsbFtdiTransport.isSupported()}>
               {m.sourceFtdi}
             </option>
-            <option value="simulator">{m.sourceSimulator}</option>
+            {!pathfinder && <option value="simulator">{m.sourceSimulator}</option>}
           </select>
           {session ? (
             <button onClick={() => void disconnect()}>{m.disconnect}</button>
           ) : (
-            <button className={cx("primary")} onClick={() => void connect()}>
+            <button
+              className={cx("primary")}
+              onClick={() => void connect()}
+              disabled={
+                requesting || (pathfinder && !WebSerialTransport.isSupported() && !WebUsbFtdiTransport.isSupported())
+              }
+            >
               {m.connect}
             </button>
           )}
         </div>
       </header>
 
+      {pathfinder && <div className={cx("notice")}>{m.pathfinder.connection}</div>}
       {!WebSerialTransport.isSupported() && <div className={cx("notice")}>{m.noWebSerial}</div>}
 
       <div className={cx("status")}>
         <span className={cx(`state state-${state}`)}>{m.state[state]}</span>
         {session?.partNumber && <span>{m.ecu(session.partNumber)}</span>}
-        {connected && isEngine && <span className={cx("cond")}>{m.condition[condition]}</span>}
-        {connected && isEngine && (
+        {!pathfinder && connected && isEngine && <span className={cx("cond")}>{m.condition[condition]}</span>}
+        {!pathfinder && connected && isEngine && (
           <span className={cx(problems ? "warn-text" : "ok-text")}>
             {problems ? m.outOfReference(problems) : m.allInReference}
           </span>
@@ -287,7 +324,7 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
               rules={rules}
               suspect={suspect}
             />
-          ) : demo && !session ? (
+          ) : pathfinder ? null : demo && !session ? (
             <>
               <DemoBanner onStart={startDemo} />
               <Intro />
@@ -297,7 +334,7 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
           )}
         </div>
         <aside className={cx("col-side")}>
-          {session && connected && isEngine && (
+          {!pathfinder && session && connected && isEngine && (
             <FuelPanel
               values={values}
               trip={trip.current}
@@ -315,7 +352,7 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
               }}
             />
           )}
-          {session && connected && (
+          {!pathfinder && session && connected && (
             <CoveragePanel
               session={session}
               disabled={!connected}
@@ -323,32 +360,38 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
               onMessage={setMessage}
             />
           )}
-          <FaultCodesPanel
-            title={session && !isEngine ? m.faultCodesOf(m.units[session.unit]) : m.faultCodes}
-            canClear={!session || UNITS[session.unit].canClearCodes}
-            codes={codes}
-            disabled={!connected}
-            onRead={async () => {
-              try {
-                setCodes(await session!.readFaultCodes());
-              } catch (err) {
-                setMessage(describeError(err));
-              }
-            }}
-            onClear={async () => {
-              try {
-                await session!.clearFaultCodes();
-                setCodes(await session!.readFaultCodes());
-              } catch (err) {
-                setMessage(describeError(err));
-              }
-            }}
-          />
+          {!pathfinder && (
+            <FaultCodesPanel
+              title={session && !isEngine ? m.faultCodesOf(m.units[session.unit]) : m.faultCodes}
+              canClear={!session || UNITS[session.unit].canClearCodes}
+              codes={codes}
+              disabled={!connected}
+              onRead={async () => {
+                try {
+                  setCodes(await session!.readFaultCodes());
+                } catch (err) {
+                  setMessage(describeError(err));
+                }
+              }}
+              onClear={async () => {
+                try {
+                  await session!.clearFaultCodes();
+                  setCodes(await session!.readFaultCodes());
+                } catch (err) {
+                  setMessage(describeError(err));
+                }
+              }}
+            />
+          )}
           {session && <BitsPanel params={session.params} values={values} />}
           <section className={cx("card")}>
             <h2>{m.logging}</h2>
             <div className={cx("actions")}>
-              <button onClick={toggleRecording} disabled={!connected} className={cx(recording ? "rec" : "")}>
+              <button
+                onClick={toggleRecording}
+                disabled={!recording && (!connected || !session?.params.length)}
+                className={cx(recording ? "rec" : "")}
+              >
                 {recording ? m.stopRecording(recording.length) : m.recordCsv}
               </button>
               <button
@@ -368,23 +411,6 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
           </section>
         </aside>
       </main>
-
-      <section className={cx("cyl-section")}>
-        <h2 className={cx("section-title")}>{m.cyl.sectionTitle}</h2>
-        <div className={cx("cyl-grid")}>
-          {session && connected && isEngine && (
-            <PowerBalancePanel
-              session={session}
-              connected={connected}
-              isEngine={isEngine}
-              onResult={(r) => !r.dryRun && setCylinders((c) => ({ ...c, powerBalance: r }))}
-            />
-          )}
-          <CompressionPanel
-            onChange={(entries, spec) => setCylinders((c) => ({ ...cylinderEvidence(c.powerBalance, entries, spec) }))}
-          />
-        </div>
-      </section>
     </div>
   );
 }

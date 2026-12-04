@@ -2,6 +2,15 @@
 
 [![CI](https://github.com/vitalii-zalyva/consult-scan/actions/workflows/ci.yml/badge.svg)](https://github.com/vitalii-zalyva/consult-scan/actions/workflows/ci.yml)
 
+The **Vehicle** selector switches between the 1996 Pathfinder R50 (VG33E) and the 1998 Maxima A32
+(VQ30DE) while disconnected. The app remembers the selection and defaults to Pathfinder in local builds.
+The Pathfinder profile uses a Nissan CONSULT-I adapter
+to identify the engine ECU and show common sensor readings using generic CONSULT-I scaling. The
+app displays other supported registers as raw bytes and can export traffic logs. Sensor scaling
+and fault-code decoding still need validation on a real VG33E ECU.
+
+The public demo defaults to Maxima with the simulator selected. Set `VITE_PUBLIC_DEMO=1` to run it locally.
+
 Nissan **Consult-I** diagnostics in the browser. It talks to the engine ECU of a 1998 Nissan Maxima (A32, VQ30DE)
 over a 14-pin Consult USB cable, shows every live value the ECU reports, flags values outside the service-manual
 reference ranges, and reads and clears fault codes. No install, no backend: Chrome or Edge on macOS (or Windows).
@@ -19,9 +28,8 @@ are part of the test suite.
 - **Reference checks:** 28 range rules from the VQ30DE service manual, applied per engine condition (engine off,
   warming up, warm idle, 2000 rpm, driving), judged on a 3 s mean with a 2 s hold so noise does not flicker.
 - **Fault codes:** read, decode and clear (behind a confirmation); 69 codes with names and first checks.
-- **Diagnosis hints:** 19 rules turn live data, history and codes into possible problems (vacuum leak, lazy O2
+- **Diagnosis hints:** 18 rules turn live data, history and codes into possible problems (vacuum leak, lazy O2
   sensor, thermostat, charging, idle control) with the evidence and what to check first.
-- **Cylinder health:** a power balance test (the one active test in the app) and a compression-test log.
 - **Fuel consumption** derived from injector pulse width, with fill-up calibration.
 - **Recording:** CSV export of live data and a raw traffic log of every byte on the wire.
 
@@ -55,10 +63,6 @@ Some details that came out of the real car:
 - **The recordings corrected the register map.** The generic register table did not fit this ECU. REF rpm is a period,
   not a speed, load has a fraction byte, and a fault-code byte is two hex digits. Registers that still contradict the
   data are tagged "suspect" and kept out of checks and calculations (spec 013).
-- **Safety first for the active test.** The power balance test cuts one cylinder at a time (`0A 88`). It runs only
-  through `PowerBalanceRunner`: warm idle, stationary, explicit confirmation, cuts of at most 4 s, and a restore of all
-  cylinders on every exit path, including disconnect, Stop and an ECU that ignores the restore. Every other active test
-  is out of scope.
 
 ## Testing
 

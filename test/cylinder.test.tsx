@@ -2,15 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import type { CompressionEntry, PowerBalanceResult } from "@/analysis";
-import {
-  compressionHints,
-  diagnose,
-  evaluateCompression,
-  fromKpa,
-  latestPair,
-  toKpa,
-  VQ30DE_COMPRESSION,
-} from "@/analysis";
+import { compressionHints, evaluateCompression, fromKpa, latestPair, toKpa, VQ30DE_COMPRESSION } from "@/analysis";
 import { compressionCsv, powerBalanceCsv } from "@/logging";
 import { CompressionPanel } from "@/ui/components";
 
@@ -81,35 +73,6 @@ const pbResult = (weak: number | null, over: Partial<PowerBalanceResult> = {}): 
     status: c === weak ? "bad" : "ok",
   })),
   ...over,
-});
-
-describe("CY-6xx: diagnosis DX-219", () => {
-  const base = { samples: [], latest: {}, codes: [] };
-  it("waits without results", () => {
-    expect(diagnose(base).coverage.find((c) => c.id === "DX-219")?.status).toBe("waiting");
-  });
-  it("power balance alone → possible; agreement with compression → likely (CY-602)", () => {
-    const alone = diagnose({ ...base, cylinders: { powerBalance: pbResult(4) } }).problems.find(
-      (p) => p.id === "DX-219-4",
-    );
-    expect(alone).toMatchObject({ confidence: "possible", severity: "bad" });
-    const both = diagnose({
-      ...base,
-      cylinders: {
-        powerBalance: pbResult(4),
-        compression: {
-          date: "2026-10-09",
-          evaluation: evaluateCompression(entry([1270, 1260, 1265, 900, 1270, 1268])),
-        },
-      },
-    }).problems.find((p) => p.id === "DX-219-4");
-    expect(both?.confidence).toBe("likely");
-    expect(both?.evidence).toHaveLength(2);
-  });
-  it("ignores dry runs, inconclusive and aborted results", () => {
-    for (const over of [{ dryRun: true }, { inconclusive: true }, { aborted: "user" as const }])
-      expect(diagnose({ ...base, cylinders: { powerBalance: pbResult(4, over) } }).problems).toEqual([]);
-  });
 });
 
 describe("CY-306/504: CSV export", () => {

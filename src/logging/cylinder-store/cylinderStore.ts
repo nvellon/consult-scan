@@ -34,6 +34,26 @@ export const cylinderStore = {
   fullRunDone: (): boolean => load(KEYS.fullRunDone, false),
 };
 
+const VG33E_COMPRESSION: CompressionSpec = { standardKpa: 1196, minimumKpa: 883, maxDiffKpa: 98 };
+const PATHFINDER_HISTORY = `${KEYS.compression}.r50-vg33e`;
+const PATHFINDER_SPEC = `${KEYS.spec}.r50-vg33e`;
+
+export const pathfinderCompressionStore = {
+  compression: (): CompressionEntry[] => load(PATHFINDER_HISTORY, []),
+  addCompression(entry: CompressionEntry): CompressionEntry[] {
+    const all = [entry, ...this.compression()].slice(0, MAX_HISTORY);
+    save(PATHFINDER_HISTORY, all);
+    return all;
+  },
+  removeCompression(id: string): CompressionEntry[] {
+    const all = this.compression().filter((entry) => entry.id !== id);
+    save(PATHFINDER_HISTORY, all);
+    return all;
+  },
+  spec: (): CompressionSpec => ({ ...VG33E_COMPRESSION, ...load<Partial<CompressionSpec>>(PATHFINDER_SPEC, {}) }),
+  setSpec: (spec: CompressionSpec) => save(PATHFINDER_SPEC, spec),
+};
+
 export function powerBalanceCsv(results: readonly PowerBalanceResult[]): string {
   const rows = [
     [

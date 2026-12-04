@@ -55,6 +55,46 @@ describe("XD-201: bit labels", () => {
   });
 });
 
+it("streams provisional Pathfinder readings alongside raw bytes", async () => {
+  transport = new SimulatorTransport({ frameIntervalMs: 2 });
+  const session = new ConsultSession(transport, {}, FAST, true);
+  try {
+    await session.connect();
+    expect(session.params.find((param) => param.id === "rpm")).toMatchObject({
+      label: "Engine speed",
+      verified: false,
+    });
+    expect(session.params.find((param) => param.id === "rpmRef")).toMatchObject({
+      unit: "rpm",
+      registers: [0x02, 0x03],
+      verified: false,
+    });
+    expect(session.params.find((param) => param.id === "o2Lh")?.unit).toBe("V");
+    expect(session.params.find((param) => param.id === "bits13")).toMatchObject({
+      kind: "bits",
+      registers: [0x13],
+      verified: false,
+    });
+    expect(session.params.find((param) => param.id === "mafPct")).toMatchObject({
+      unit: "%",
+      registers: [0x38],
+      verified: false,
+    });
+    const timing = session.params.find((param) => param.id === "timing")!;
+    expect(timing).toMatchObject({ unit: "° BTDC", registers: [0x16], verified: false });
+    expect(timing.decode([0x3b])).toBe(11);
+    expect(timing.decode([0x1d])).toBe(41);
+    expect(timing.decode([0x00])).toBe(70);
+    await session.startStreaming();
+    await expect.poll(() => session.latestRaw.coolant?.[0]).toEqual(expect.any(Number));
+    expect(session.latest.coolant).toBe(session.latestRaw.coolant![0]! - 50);
+    await expect.poll(() => session.latestRaw.timing?.[0]).toEqual(expect.any(Number));
+    expect(session.latest.timing).toBe(timing.decode(session.latestRaw.timing!));
+  } finally {
+    await session.disconnect();
+  }
+});
+
 describe("XD-3xx: deep scan", () => {
   it("finds undocumented registers and streams them as raw values", async () => {
     transport = new SimulatorTransport({ frameIntervalMs: 2 });
