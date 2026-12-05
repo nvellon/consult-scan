@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FaultCodeReading } from "@/protocol";
+import { SimulatorTransport, WebSerialTransport } from "@/transport";
 import { App } from "@/ui/App";
 import { FaultCodesPanel } from "@/ui/components";
 
@@ -33,6 +34,24 @@ describe("LD-101: connect to the simulator from the UI", () => {
     expect(connection).toHaveValue("web-usb-ftdi");
   }, 15_000);
 });
+
+it("offers both scan tools and lets Pathfinder users select a discovered unit", async () => {
+  const user = userEvent.setup();
+  const transport = new SimulatorTransport({ frameIntervalMs: 2 });
+  vi.spyOn(WebSerialTransport, "isSupported").mockReturnValue(true);
+  vi.spyOn(WebSerialTransport, "request").mockResolvedValue(transport as unknown as WebSerialTransport);
+  render(<App demo={false} />);
+  await user.selectOptions(screen.getByRole("combobox", { name: "Connection" }), "web-serial");
+  await user.click(screen.getByRole("button", { name: "Connect" }));
+  const scanUnits = await screen.findByRole("button", { name: "Scan control units" }, { timeout: 8000 });
+  expect(screen.getByRole("button", { name: /Deep scan 0x00/ })).toBeEnabled();
+  await user.click(scanUnits);
+  await user.click(await screen.findByRole("button", { name: "Transmission" }, { timeout: 15_000 }));
+  expect(
+    await screen.findByText(/\(Transmission\).*known registers probed/, undefined, { timeout: 8000 }),
+  ).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Disconnect" }));
+}, 30_000);
 
 it("restores the selected vehicle on reload", async () => {
   const user = userEvent.setup();

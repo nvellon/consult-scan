@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 
 import { registersOf } from "@/protocol/registers";
-import { UNITS } from "@/protocol/units";
 import { describeError, m } from "@/ui/messages";
 
 import { deepScanKey } from "./deepScanKey";
@@ -11,7 +10,7 @@ import type { CoveragePanelProps } from "./types";
 export function CoveragePanel({ session, disabled, onChanged, onMessage }: CoveragePanelProps) {
   const [busy, setBusy] = useState<null | "units" | "deep">(null);
   const abort = useRef<AbortController | null>(null);
-  const mapped = registersOf(UNITS[session.unit].params).length;
+  const mapped = session.startupRegisters.length;
   const answering = registersOf(session.params).length;
 
   const scanUnits = async () => {
@@ -37,6 +36,7 @@ export function CoveragePanel({ session, disabled, onChanged, onMessage }: Cover
         } catch {
           /* storage unavailable */
         }
+        await session.startStreaming();
       }
       onChanged();
     } catch (err) {
@@ -59,6 +59,11 @@ export function CoveragePanel({ session, disabled, onChanged, onMessage }: Cover
           session.undocumented.length,
         )}
       </p>
+      {session.respondingUnidentifiedUnits.length > 0 && (
+        <p className="small">
+          {m.unidentifiedControlUnits(session.respondingUnidentifiedUnits.map(m.controlUnitSelector).join(", "))}
+        </p>
+      )}
       <div className="actions">
         <button onClick={() => void scanUnits()} disabled={disabled || busy !== null} title={m.scanUnitsTitle}>
           {busy === "units" ? m.scanningUnits : m.scanUnits}

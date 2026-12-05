@@ -10,7 +10,7 @@ export type Progress =
   | { kind: "init" }
   | { kind: "part-number" }
   | { kind: "detect"; unit: UnitId; i: number; n: number }
-  | { kind: "looking-for-unit"; unit: UnitId }
+  | { kind: "looking-for-unit"; unit: UnitId | number }
   | { kind: "units-found"; units: UnitId[] }
   | { kind: "deep-scan"; i: number; found: number }
   | { kind: "deep-scan-cancelled" }

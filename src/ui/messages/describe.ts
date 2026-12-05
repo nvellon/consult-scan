@@ -20,7 +20,7 @@ export function describeProgress(p: Progress): string {
     case "detect":
       return m.progress.detect(unitName(p.unit), p.i, p.n);
     case "looking-for-unit":
-      return m.progress.lookingForUnit(unitName(p.unit));
+      return m.progress.lookingForUnit(typeof p.unit === "number" ? m.controlUnitSelector(p.unit) : unitName(p.unit));
     case "units-found":
       return m.progress.unitsFound(p.units.map((u) => unitName(u)).join(", "));
     case "deep-scan":

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   ALL_REGISTERS,
@@ -60,6 +60,16 @@ it("streams provisional Pathfinder readings alongside raw bytes", async () => {
   const session = new ConsultSession(transport, {}, FAST, true);
   try {
     await session.connect();
+    expect(session.startupRegisters).toHaveLength(68);
+    expect(session.startupRegisters).toEqual(expect.arrayContaining([0x10, 0x20, 0x3b, 0x47]));
+    expect(session.params.find((param) => param.id === "reg_45")).toMatchObject({
+      unit: "raw",
+      group: "undocumented",
+      registers: [0x45],
+    });
+    session.applyDeepScan([0x10, 0x45]);
+    expect(session.undocumented).toEqual([]);
+    expect(session.params.filter((param) => param.id === "reg_45")).toHaveLength(1);
     expect(session.params.find((param) => param.id === "rpm")).toMatchObject({
       label: "Engine speed",
       verified: false,
@@ -86,6 +96,7 @@ it("streams provisional Pathfinder readings alongside raw bytes", async () => {
     expect(timing.decode([0x1d])).toBe(41);
     expect(timing.decode([0x00])).toBe(70);
     await session.startStreaming();
+    await expect.poll(() => session.latestRaw.reg_45).toHaveLength(1);
     await expect.poll(() => session.latestRaw.coolant?.[0]).toEqual(expect.any(Number));
     expect(session.latest.coolant).toBe(session.latestRaw.coolant![0]! - 50);
     await expect.poll(() => session.latestRaw.timing?.[0]).toEqual(expect.any(Number));
@@ -125,6 +136,29 @@ describe("XD-3xx: deep scan", () => {
 });
 
 describe("CU-1xx/2xx: other control units", () => {
+  it("CU-105/106: paces Pathfinder init and keeps unidentified responders out of the unit tabs", async () => {
+    transport = new SimulatorTransport({ frameIntervalMs: 2 });
+    const session = new ConsultSession(transport, {}, FAST, true);
+    const traffic: { direction: string; bytes: number[]; at: number }[] = [];
+    transport.onTraffic = (direction, bytes) => traffic.push({ direction, bytes: [...bytes], at: Date.now() });
+    await session.connect();
+    traffic.length = 0;
+    const init = session.client.init.bind(session.client);
+    vi.spyOn(session.client, "init").mockImplementation((selector, attempts, spacing) => {
+      if (selector === 0xdc || selector === 0xe7) return Promise.resolve();
+      return init(selector, attempts, spacing);
+    });
+    expect(await session.scanUnits()).toEqual(["engine", "at"]);
+    expect(session.respondingUnidentifiedUnits).toEqual([0xdc, 0xe7]);
+    const writes = traffic.filter(({ direction }) => direction === "tx");
+    const at = writes.findIndex(({ bytes }) => bytes[0] === 0xea);
+    const handshake = writes.slice(at - 2, at + 1);
+    expect(handshake.map(({ bytes }) => bytes)).toEqual([[0xff], [0xff], [0xea]]);
+    expect(handshake[1]!.at - handshake[0]!.at).toBeGreaterThanOrEqual(275);
+    expect(handshake[2]!.at - handshake[1]!.at).toBeGreaterThanOrEqual(275);
+    expect(traffic).toContainEqual(expect.objectContaining({ direction: "rx", bytes: [0x15] }));
+  }, 10_000);
+
   it("finds engine and A/T, and nothing answers for climate/HICAS", async () => {
     transport = new SimulatorTransport({ frameIntervalMs: 2 });
     const session = new ConsultSession(transport, {}, FAST);

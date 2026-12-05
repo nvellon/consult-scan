@@ -13,7 +13,7 @@ import type { UnitId } from "@/protocol/units";
 import { UNIT_LIST, UNITS } from "@/protocol/units";
 import type { Transport } from "@/transport/types";
 
-import { HISTORY_LIMIT } from "./constants";
+import { HISTORY_LIMIT, PATHFINDER_UNIDENTIFIED_UNIT_SELECTORS, PATHFINDER_UNIT_BYTE_SPACING_MS } from "./constants";
 import { PATHFINDER_PARAMS } from "./pathfinderParams";
 import type { SessionEvents, SessionState, UnitDetection } from "./types";
 
@@ -23,6 +23,7 @@ export class ConsultSession {
   unit: UnitId = "engine";
   /** CU-102: units that answered the init sequence. */
   availableUnits: UnitId[] = ["engine"];
+  respondingUnidentifiedUnits: number[] = [];
   latest: ParamValues = {};
   latestRaw: RawValues = {};
   history: Sample[] = [];
@@ -55,12 +56,20 @@ export class ConsultSession {
     return this.detected.get(this.unit)?.undocumented ?? [];
   }
 
+  get startupRegisters(): number[] {
+    return registersOf(this.profileParams(this.unit));
+  }
+
+  private profileParams(unit: UnitId): readonly ParamDef[] {
+    return this.pathfinder && unit === "engine" ? PATHFINDER_PARAMS : UNITS[unit].params;
+  }
+
   async connect(): Promise<void> {
     this.setState("connecting");
     try {
       await this.transport.open();
       this.events.onProgress?.({ kind: "init" });
-      await this.client.init();
+      await this.initUnit(UNITS.engine.initByte);
       this.events.onProgress?.({ kind: "part-number" });
       this.partNumber = (await this.client.readPartNumber()).partNumber;
       await this.detect("engine");
@@ -76,15 +85,15 @@ export class ConsultSession {
   private async detect(unitId: UnitId): Promise<UnitDetection> {
     const cached = this.detected.get(unitId);
     if (cached) return cached;
-    const unit = UNITS[unitId];
-    const registers = registersOf(unit.params);
+    const profileParams = this.profileParams(unitId);
+    const registers = registersOf(profileParams);
     const supported = new Set<number>();
     for (const [i, reg] of registers.entries()) {
       this.events.onProgress?.({ kind: "detect", unit: unitId, i: i + 1, n: registers.length });
       if (await this.client.probeRegister(reg)) supported.add(reg);
     }
     const pathfinderEngine = this.pathfinder && unitId === "engine";
-    let params = paramsForRegisters(supported, pathfinderEngine ? PATHFINDER_PARAMS : unit.params);
+    let params = paramsForRegisters(supported, profileParams);
     if (pathfinderEngine) {
       const mapped = new Set(registersOf(params));
       params = [...params, ...[...supported].filter((reg) => !mapped.has(reg)).map(undocumentedParam)];
@@ -96,28 +105,43 @@ export class ConsultSession {
     return detection;
   }
 
-  /** CU-102: try every known unit select byte; re-selects the current unit afterwards. */
+  private initUnit(initByte: number, attempts?: number): Promise<void> {
+    return this.client.init(initByte, attempts, this.pathfinder ? PATHFINDER_UNIT_BYTE_SPACING_MS : 0);
+  }
+
+  /** CU-102/106: probe known selectors and restore the current unit afterwards. */
   scanUnits(): Promise<UnitId[]> {
     return this.withStreamPaused(async () => {
       const found: UnitId[] = [];
-      for (const unit of UNIT_LIST) {
-        this.events.onProgress?.({ kind: "looking-for-unit", unit: unit.id });
+      const unidentified: number[] = [];
+      const selectors: { id: UnitId | null; initByte: number }[] = [...UNIT_LIST];
+      if (this.pathfinder) {
+        selectors.push(...PATHFINDER_UNIDENTIFIED_UNIT_SELECTORS.map((initByte) => ({ id: null, initByte })));
+      }
+      for (const { id, initByte } of selectors) {
+        this.events.onProgress?.({ kind: "looking-for-unit", unit: id ?? initByte });
         try {
-          await this.client.init(unit.initByte, 1);
-          found.push(unit.id);
-        } catch {
-          /* not present */
+          await this.initUnit(initByte, 1);
+          if (id) found.push(id);
+          else unidentified.push(initByte);
+        } catch (err) {
+          if (!(err instanceof ConsultError) || (err.code !== "init-failed" && err.code !== "unit-init-failed")) {
+            throw err;
+          }
         }
       }
-      await this.client.init(UNITS[this.unit].initByte);
-      this.availableUnits = found.length ? found : ["engine"];
+      await this.initUnit(UNITS[this.unit].initByte);
+      this.availableUnits = UNIT_LIST.filter((unit) => found.includes(unit.id) || unit.id === this.unit).map(
+        (unit) => unit.id,
+      );
+      this.respondingUnidentifiedUnits = unidentified;
       this.events.onProgress?.({ kind: "units-found", units: this.availableUnits });
       return this.availableUnits;
     });
   }
 
   /** CU-101/CU-201: switch to another control unit and stream its data. */
-  async selectUnit(unitId: UnitId): Promise<void> {
+  async selectUnit(unitId: UnitId, onDetected?: () => void): Promise<void> {
     if (unitId === this.unit) return;
     this.cancelProcedure?.();
     const wasStreaming = this.streaming;
@@ -125,12 +149,13 @@ export class ConsultSession {
     this.setState("busy");
     try {
       await this.exclusive(async () => {
-        await this.client.init(UNITS[unitId].initByte);
+        await this.initUnit(UNITS[unitId].initByte);
         this.unit = unitId;
         this.latest = {};
         this.latestRaw = {};
         this.history = [];
         await this.detect(unitId);
+        onDetected?.();
       });
     } finally {
       this.setState("idle");
@@ -145,7 +170,7 @@ export class ConsultSession {
   deepScan(signal?: AbortSignal): Promise<number[]> {
     return this.withStreamPaused(async () => {
       const detection = await this.detect(this.unit);
-      const mapped = new Set(registersOf(UNITS[this.unit].params));
+      const mapped = new Set(this.startupRegisters);
       const found: number[] = [];
       for (let reg = 0; reg <= 0xff; reg++) {
         if (signal?.aborted) break;
@@ -164,7 +189,9 @@ export class ConsultSession {
   /** XD-303: restore a previous deep-scan result without re-probing. */
   applyDeepScan(registers: readonly number[]): void {
     const detection = this.detected.get(this.unit);
-    if (detection) detection.undocumented = registers.map(undocumentedParam);
+    if (!detection) return;
+    const mapped = new Set(this.startupRegisters);
+    detection.undocumented = [...new Set(registers)].filter((reg) => !mapped.has(reg)).map(undocumentedParam);
   }
 
   /**

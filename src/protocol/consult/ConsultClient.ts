@@ -40,22 +40,35 @@ export class ConsultClient {
   }
 
   /**
-   * CP-101..CP-104: send FF FF <unit> until the unit answers 10.
-   * CU-101: the third byte selects the control unit (EF engine, EA A/T, DF climate…).
+   * CP-101..CP-104 / CU-101: send FF FF <unit> and wait for the inverted selector.
+   * CU-105: the Pathfinder unit scan and selection pace the three bytes.
    */
-  async init(unitByte: number = CMD.ENGINE_UNIT, attempts = this.timings.initAttempts): Promise<void> {
+  async init(
+    unitByte: number = CMD.ENGINE_UNIT,
+    attempts = this.timings.initAttempts,
+    byteSpacingMs = 0,
+  ): Promise<void> {
     this.connected = false;
     for (let attempt = 1; attempt <= attempts; attempt++) {
       this.transport.drain();
       // A previous session may have left the ECU streaming; stop it first.
       await this.transport.write(Uint8Array.of(CMD.STOP));
       await this.skipUntilQuiet(this.timings.quietMs);
-      await this.transport.write(Uint8Array.from([...CMD.INIT_PREFIX, unitByte]));
+      if (byteSpacingMs > 0) {
+        for (const byte of CMD.INIT_PREFIX) {
+          await this.transport.write(Uint8Array.of(byte));
+          await new Promise<void>((resolve) => setTimeout(resolve, byteSpacingMs));
+        }
+        await this.transport.write(Uint8Array.of(unitByte));
+      } else {
+        await this.transport.write(Uint8Array.from([...CMD.INIT_PREFIX, unitByte]));
+      }
       const deadline = Date.now() + this.timings.initTimeoutMs;
       try {
         while (Date.now() < deadline) {
           const [b] = await this.transport.read(1, Math.max(1, deadline - Date.now()));
-          if (b === CMD.INIT_ACK) {
+          if (b === (unitByte ^ 0xff)) {
+            if (byteSpacingMs > 0) await this.skipUntilQuiet(this.timings.quietMs);
             this.connected = true;
             return;
           }

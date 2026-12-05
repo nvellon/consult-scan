@@ -15,10 +15,12 @@ the connector, but their select bytes are not documented.
 ### Unit selection (CU-1xx)
 | ID | Requirement | Acceptance criterion |
 |---|---|---|
-| CU-101 | `ConsultClient.init(unit)` MUST send `FF FF <unitByte>`; default engine `EF`. | Simulator answers `EA` with `10`. |
-| CU-102 | "Scan control units" MUST try the known bytes (EF, EA, DF, E4) and report which answer `10`; the session re-selects the engine afterwards. | Simulator with engine + A/T → both found. |
+| CU-101 | `ConsultClient.init(unit)` MUST send `FF FF <unitByte>` and accept the bitwise inverse of the selector as the acknowledgment. The default engine selector is `EF`. | Engine `EF` answers `10`; transmission `EA` answers `15`. |
+| CU-102 | "Scan control units" MUST try the known bytes (`EF`, `EA`, `DF`, `E4`) and report acknowledged modules. The session MUST reselect its previously selected unit afterward. | Simulator with engine and A/T shows both modules and resumes the selected unit. |
 | CU-103 | Fault codes (`D1`) MUST be readable per unit; descriptions for non-engine units show the raw number until a table is sourced. | A/T codes listed separately. |
 | CU-104 | Clearing codes on non-engine units is out of scope for now (read-only). | No clear button on those tabs. |
+| CU-105 | Pathfinder startup, control-unit discovery, and selection MUST send the three init bytes individually with 300 ms between bytes and clear trailing init responses before sending a follow-up command. | `FF`, `FF`, `EA` with the existing STOP sequence receives `15`. A trailing `FE` after the engine `10` does not interfere with the part-number read. If the selected unit acknowledges init but none of its live-data probes succeeds, the app reports that result. |
+| CU-106 | The Pathfinder scan MUST also try `DC` and `E7` with initialization only, and list any responding addresses as unidentified. | Acknowledgments `23` and `18` surface as addresses `0xDC` and `0xE7` without opening data tabs or reading codes. |
 
 ### A/T unit registers (CU-2xx) — PLMS "A/T ECU Sensor Register Table"
 | Reg | Name | Decode |
@@ -51,14 +53,50 @@ the connector, but their select bytes are not documented.
 ## Safety
 Only init, `5A`, `D1`, `F0`, `30` are sent to non-engine units. Active tests (`0A`) remain out of scope.
 
+## Pathfinder R50 initialization survey (approved by owner, 2026-12-05)
+
+Before the survey, an ignition-on, engine-off FTDI serial test on ECU `23710-1W110` (ROM `0084`) returned `10` for `EF`, `00 00` for `EA`, then `10` for `EF` again. The 1996 factory manual documents A/T monitoring through CONSULT, and the generic PLMS table gives `EA` as the A/T select byte. The paced handshake was confirmed in the later tests below. [Factory A/T Data Monitor](https://jdmfsm.info/Auto/Japan/Nissan/Pathfinder/R50%20Pathfinder%20%281996-2004%29/1996%20Pathfinder%20R50%20Service%20Manual/at.pdf#page=20) · [PLMS A/T table](https://www.plmsdevelopments.com/images_ms/Generic_Nissan_ECU_Sensor_or_Data_register_table_Ver_2.pdf#page=4)
+
+The approval covers a single supervised capture on the parked truck, with the selector in Park, the parking brake set, the engine off, the ignition on, and the app disconnected from the adapter.
+
+| ID | Requirement | Acceptance criterion |
+|---|---|---|
+| CU-401 | The survey MUST check engine select `EF` before and after one ascending pass over `D0`–`EF`. It MUST use only `30` (stop) and `FF FF xx` (init), with a 150 ms quiet interval after stop, a 1.5 s reply window, and one attempt per selector during the pass. | The trace shows a known engine reply of `10` before the pass, 32 candidate attempts in order, and a final engine check. A failed initial engine check or transport error stops the pass. A failed final engine check marks the capture inconclusive. |
+| CU-402 | The survey MUST record each sent sequence and all received bytes with timestamps. STOP replies and init replies MUST be recorded separately. | The report distinguishes silence, incidental bytes such as `00 00`, and other replies. It retains numeric selectors and raw bytes for every attempted candidate. |
+| CU-403 | A candidate reply MUST be reproduced in a separate directed init probe before reporting it as repeatable. A module identity requires independent evidence and stays unidentified in this survey. | A reproducible nonzero reply is reported with its selector and raw bytes. `00 00` alone is listed as ambiguous. No codes, register reads, or configuration commands are sent during the survey. |
+
+### Observed on the Pathfinder, 2026-12-05
+
+The FTDI serial survey covered all 32 selectors. The engine checks before and after the pass both returned `00 00 10`. The nonzero reply byte matched the bitwise inverse of each responding selector. Directed repeats reproduced the acknowledgment byte with two leading zeros. [Raw survey trace](../../docs/captures/r50-2026-12-05-consult-unit-survey.txt)
+
+| Selector | First reply | Directed repeat | Interpretation |
+|---|---|---|---|
+| `DC` | `23` | `00 00 23` | Unidentified on this truck. Other Nissan CONSULT-I documentation associates `DC` with SRS. |
+| `E7` | `18` | `00 00 18` | Unidentified on this truck. Other Nissan captures associate `E7` with ABS or HICAS. |
+| `EF` | `10` | `00 00 10` in both engine checks | Engine ECU. |
+| `D0`, `DD`, `E8` | `00 00`, `00 00`, `00`, respectively | — | Ambiguous zero-only replies. |
+| `EA` and the other selectors | Silence | — | No init reply observed on this pass. |
+
+The STOP after each directed `DC` and `E7` acknowledgment returned `CF`. No module identity command was sent. [Published Nissan SRS selector](https://alflash.com.ua/Learn/NissanDD.pdf#page=4) · [Other Nissan ABS and HICAS captures](https://clubmaxima.ru/forum/viewtopic.php?start=15&t=29818)
+
+The owner subsequently ran Nissan DataScan I under Wine on this truck. **Find ECU** reported `EF`, `EA`, `E7`, and `DC` as active before we captured DataScan's traffic. Its manual treats discovering an ID and connecting successfully as separate checks. [Nissan DataScan I manual](https://www.nisscan.com/NDSI/download/Nissan_Datascan_User_Manual_1.0.pdf#page=5)
+
+A subsequent serial capture of **Find ECU** showed DataScan sending each byte of `FF FF EA` separately, with about 300 ms between bytes. The ECU replied `15` about 14 ms after `EA`. The scan also captured `E7 → 18` and `DC → 23`. DataScan sent STOP at the beginning of the sweep and did not send STOP between the adjacent `EB`, `EA`, and `E9` probes. [Raw DataScan trace](../../docs/captures/r50-2026-12-05-datascan-find-ecu.txt)
+
+Direct retries retained STOP before `EA` and spaced the three init bytes 300 ms apart. The A/T controller answered `15`. Read-only register selection for `0x04` returned `A5 04` and stream frames `FF 01 97`. The controller rejected register `0x0D` with `FE` in that capture. Engine reselection occasionally had `FE` trailing its valid `10` reply.
+
+The updated session found Engine and Transmission and reported `DC` and `E7` as unidentified. The engine resumed live streaming after switching back from Transmission. In full transmission register passes, the controller acknowledged initialization but returned `FE` to the mapped live-data probes. Additional directed trials sometimes streamed `0x00` or `0x04` successfully. Settling times of 150 ms, 500 ms, and 1.5 s did not establish reliable streaming under repeated reads. Treat transmission discovery as vehicle-verified and live-data availability as unresolved.
+
 ## Open questions
 - [ ] Does the A32 TCU answer `EA` on the 14-pin connector? → car session, Scan control units.
-- [ ] ABS / airbag select bytes — unknown; a wider select-byte scan (E0–EF, D0–DF) is possible but not yet approved.
+- [ ] Confirm the module identities at `DC` and `E7` on the 1996 Pathfinder.
+- [ ] Inventory the registers supported by the 1996 Pathfinder A/T control unit and verify their meanings.
 - [ ] A/T and climate DTC numbering/descriptions → FSM AT / HA sections.
 
 ## Traceability
 | ID | Code | Test |
 |---|---|---|
 | CU-101..104 | `src/protocol/consult/ › init(unit)`, `src/protocol/units/`, `session.ts › scanUnits` | `test/extended.test.ts` |
+| CU-105..106 | `src/protocol/consult/ › init(unit)`, `src/protocol/session/ › scanUnits`, `src/ui/components/CoveragePanel/` | `test/extended.test.ts`, `test/ui.dom.test.tsx` |
 | CU-201..203 | `src/protocol/units/ › AT_PARAMS` | `test/extended.test.ts` |
 | CU-301 | `units.ts › CLIMATE_PARAMS` | `test/extended.test.ts` |

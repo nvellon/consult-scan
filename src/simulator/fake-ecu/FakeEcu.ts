@@ -79,7 +79,7 @@ export class FakeEcu {
         this.pending = null;
         this.expectRegister = false;
         this.unit = unit.id;
-        this.emit(Uint8Array.of(CMD.INIT_ACK));
+        this.emit(Uint8Array.of(w2 ^ 0xff));
         return;
       }
       if (unit) {

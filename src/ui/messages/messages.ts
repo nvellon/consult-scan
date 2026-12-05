@@ -7,8 +7,7 @@ import type { Messages } from "./types";
 export const m: Messages = {
   pathfinder: {
     subtitle: "1996 Pathfinder R50 · VG33E",
-    connection: "Decoded sensor values are provisional for the VG33E. The raw bytes are shown alongside them.",
-    noRegisters: "The engine ECU connected but returned no supported registers.",
+    noRegisters: (unit) => `${unit} connected, but no live-data registers answered.`,
   },
   subtitle: "Maxima A32 · VQ30DE · Consult-I",
   vehicle: "Vehicle",
@@ -127,8 +126,10 @@ export const m: Messages = {
   coverageSummary: (v, r, u, p, und) =>
     `${v} values from ${r} registers (${u}). ${p} known registers probed${und ? `, ${und} undocumented found` : ""}.`,
   scanUnits: "Scan control units",
+  controlUnitSelector: (selector) => `0x${selector.toString(16).toUpperCase().padStart(2, "0")}`,
+  unidentifiedControlUnits: (selectors) => `Unidentified control units: ${selectors}`,
   scanningUnits: "Scanning units…",
-  scanUnitsTitle: "Try the select bytes for engine, A/T, climate and HICAS units",
+  scanUnitsTitle: "Check which control-unit addresses respond",
   deepScan: "Deep scan 0x00–0xFF",
   deepScanTitle: "Probe all 256 register addresses (read-only, ~30–60 s)",
   cancelDeepScan: "Cancel deep scan",
