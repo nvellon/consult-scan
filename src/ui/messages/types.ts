@@ -6,7 +6,7 @@ import type { InjectedFault, Scenario } from "@/simulator/engine-model";
 export interface Messages {
   // header / connection
   subtitle: string;
-  pathfinder: { subtitle: string; connection: string; noRegisters: string };
+  pathfinder: { subtitle: string; noRegisters: (unit: string) => string };
   vehicle: string;
   vehicles: { pathfinder: string; maxima: string };
   source: string;
@@ -75,7 +75,8 @@ export interface Messages {
   off: string;
   // bits
   bitsTitle: string;
-  bitsNote: string;
+  bitsIdentified: string;
+  bitsUnidentified: string;
   bit: (n: number) => string;
   // fault codes
   faultCodes: string;
@@ -92,6 +93,8 @@ export interface Messages {
   coverageTitle: string;
   coverageSummary: (values: number, registers: number, unit: string, probed: number, undocumented: number) => string;
   scanUnits: string;
+  controlUnitSelector: (selector: number) => string;
+  unidentifiedControlUnits: (selectors: string) => string;
   scanningUnits: string;
   scanUnitsTitle: string;
   deepScan: string;

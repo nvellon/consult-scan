@@ -3,7 +3,7 @@
 ## Working Preferences
 
 - Ask the owner before making design decisions, including changes to the layout or presentation of diagnostic data. Wait for approval before implementing the decision.
-- Show the interpreted reading and raw bytes together wherever a decoder exists. Clearly mark provisional interpretations. Ask before hiding or replacing a displayed reading.
+- Show the interpreted reading and raw bytes together wherever a decoder exists. Clearly mark provisional interpretations. For switch bit assignments, record verification status in the development notes. In the Switches & outputs panel, group named bits under Identified and unnamed bits under Unidentified, with the raw register byte beside the indicators in each group. Ask before hiding or replacing a displayed reading.
 
 ## Project and Vehicle Context
 

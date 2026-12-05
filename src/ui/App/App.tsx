@@ -147,10 +147,10 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
     setCodes(null);
     try {
       await s.connect();
-      if (!pathfinder) restoreDeepScan(s);
+      restoreDeepScan(s);
       setMessage(m.connectedVia(transport.describe()));
       if (!pathfinder) setCodes(await s.readFaultCodes());
-      if (pathfinder && !s.params.length) setMessage(m.pathfinder.noRegisters);
+      if (pathfinder && !s.params.length) setMessage(m.pathfinder.noRegisters(m.units[s.unit]));
       await s.startStreaming();
     } catch (err) {
       setMessage(describeError(err));
@@ -194,9 +194,10 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
   const selectUnit = async (unit: UnitId) => {
     if (!session) return;
     try {
-      await session.selectUnit(unit);
-      restoreDeepScan(session);
-      setCodes(await session.readFaultCodes());
+      await session.selectUnit(unit, () => restoreDeepScan(session));
+      if (!pathfinder) setCodes(await session.readFaultCodes());
+      if (pathfinder) setMessage(session.params.length ? "" : m.pathfinder.noRegisters(m.units[unit]));
+      await session.startStreaming();
     } catch (err) {
       setMessage(describeError(err));
     }
@@ -277,7 +278,6 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
         </div>
       </header>
 
-      {pathfinder && <div className={cx("notice")}>{m.pathfinder.connection}</div>}
       {!WebSerialTransport.isSupported() && <div className={cx("notice")}>{m.noWebSerial}</div>}
 
       <div className={cx("status")}>
@@ -301,7 +301,7 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
               key={u}
               className={cx(session.unit === u ? "active" : "")}
               onClick={() => void selectUnit(u)}
-              disabled={!connected}
+              disabled={!connected || state === "busy"}
             >
               {m.units[u]}
             </button>
@@ -352,10 +352,10 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
               }}
             />
           )}
-          {!pathfinder && session && connected && (
+          {session && connected && (
             <CoveragePanel
               session={session}
-              disabled={!connected}
+              disabled={state === "busy"}
               onChanged={() => setTick((n) => n + 1)}
               onMessage={setMessage}
             />

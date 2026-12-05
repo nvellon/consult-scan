@@ -1,6 +1,6 @@
 # Pathfinder vehicle context
 
-This file records the truck, diagnostic captures, and findings as of 2026-12-04. See [Consult Scan development context](APP_CONTEXT.md) for the app and local setup.
+This file records the truck, diagnostic captures, and findings as of 2026-12-05. See [Consult Scan development context](APP_CONTEXT.md) for the app and local setup.
 
 ## Owner and vehicle
 
@@ -8,10 +8,11 @@ This file records the truck, diagnostic captures, and findings as of 2026-12-04.
 | --- | --- |
 | Vehicle | 1996 Nissan Pathfinder, R50, first-generation R50 as described by the owner |
 | Engine | VG33E, 3.3 L V6 |
+| Transmission | Four-speed automatic, confirmed by the owner |
 | Engine ECU | The app displayed `23710-1W110 (ROM 0084)` during a successful connection |
 | Adapter | FT232R USB UART, USB ID `0403:6001` |
-| Proven connection | Chrome on macOS, using **USB cable (direct FTDI)** and WebUSB |
-| OBD-II | Car Scanner connected through an ELM Bluetooth adapter with the OBD-II / EOBD profile and showed live timing. The exact ECU protocol and raw PID response were not captured. Market, connector inventory, drivetrain, and transmission are unconfirmed. |
+| Proven connection | Chrome on macOS via direct FTDI (WebUSB). The owner also reports that the serial option (Web Serial) works well with the same cable. A direct macOS serial session verified module discovery. |
+| OBD-II | Car Scanner connected through an ELM Bluetooth adapter with the OBD-II / EOBD profile and showed live timing. The exact ECU protocol and raw PID response were not captured. Market, connector inventory, and drive configuration are unconfirmed. |
 | Ignition timing reference | Car Scanner over ELM Bluetooth, using the OBD-II / EOBD profile, reported about 11° at settled warm idle and 41° on two holds near 2,000 rpm. No timing-light reading or factory CONSULT reading has been supplied. |
 | Compression | No measurements from this truck have been supplied |
 
@@ -25,7 +26,7 @@ This file records the truck, diagnostic captures, and findings as of 2026-12-04.
 
 ## Capture inventory
 
-Source files are in `~/Downloads/`. They were read in place and were not imported into the repository.
+The December 4 source files were read in `~/Downloads/`. The December 5 initialization traces are archived in the project.
 
 | File | Evidence |
 | --- | --- |
@@ -35,12 +36,26 @@ Source files are in `~/Downloads/`. They were read in place and were not importe
 | `consult-2026-12-04T12-54-09.csv` | 2,206 rows, 77.446 seconds. Warm stationary idle. Expanded decoded map with named flag and switch columns. Still has no separate raw column for every metric. |
 | `consult-2026-12-04T13-45-32.csv` | 14,362 rows over 502.923 seconds. Warm idle and two stationary holds near 2,000 rpm. Uses the original timing conversion. |
 | `consult-2026-12-04T15-52-34.csv` | 52,629 rows over 2,106.418 seconds. Road trip with the updated provisional timing conversion. |
+| [R50 initialization survey](docs/captures/r50-2026-12-05-consult-unit-survey.txt) | Timestamped FTDI serial pass over `D0`–`EF`, with engine checks and directed repeats. Only stop and initialization commands were sent. |
+| [Nissan DataScan I Find ECU](docs/captures/r50-2026-12-05-datascan-find-ecu.txt) | Timestamped traffic through Wine COM1. Includes an initial engine Connect attempt and the captured portion of the later Find ECU sweep. |
 
 ### Key-on snapshot
 
 Engine and vehicle speed were zero. Coolant was **28°C** (raw `4E`), intake air **35°C** (`55`), throttle **0.62 V** (`1F`), MAF about **0.27 V** (`00 35` to `00 36`), and ECU voltage **11.84–11.92 V** (`94`–`95`). Injector pulse widths and oxygen sensor readings were zero. AAC decoded as **68%** (`88`). Both A/F alpha bytes were `64` (100%). Timing byte `00` produces **110° BTDC** under the generic formula, which is not meaningful as spark timing with the engine stopped.
 
 The reported raw diagnostic bytes were `13=85`, `1C=64`, `1D=64`, `1E=00`, `1F=01`, `21=F1`, `30=00`, `31=81`, `32=00`, `33=00`, `34=00`, `37=08`, `38=00`, and `39=0B`. All addresses and byte values in this list are hexadecimal.
+
+The provisional `0x13` mapping assigns bits 0–4 to closed throttle, starter signal, Park/Neutral, power steering pressure switch, and A/C request. The key-on byte `0x85` is consistent with closed throttle and Park/Neutral, and leaves bit 7 set with an unknown meaning. The factory manual lists an ambient temperature switch without a wire register or bit assignment. [PLMS register table](https://www.plmsdevelopments.com/images_ms/Generic_Nissan_ECU_Sensor_or_Data_register_table_Ver_2.pdf#page=2) · [Factory CONSULT monitor list](https://jdmfsm.info/Auto/Japan/Nissan/Pathfinder/R50%20Pathfinder%20%281996-2004%29/1996%20Pathfinder%20R50%20Service%20Manual/ec.pdf#page=47)
+
+An owner-reported deep scan found 15 additional responding engine addresses: `0x10`, `0x20`, and `0x3B`–`0x47`. The snapshot showed `0x10=69` and zeros for the other 14 addresses. The owner observed `0x10` gradually dropping after startup. These addresses are included in the Pathfinder startup probe and displayed as raw registers. Their meanings are unidentified.
+
+The factory manual lists EGR temperature sensor voltage without a wire address. A published 1999 Maxima capture maps `0x10` to a temperature-sensor voltage, but that decoder has not been verified on this truck. The decline after startup alone establishes that `0x10` changes with operating conditions. [Factory CONSULT monitor list](https://jdmfsm.info/Auto/Japan/Nissan/Pathfinder/R50%20Pathfinder%20%281996-2004%29/1996%20Pathfinder%20R50%20Service%20Manual/ec.pdf#page=47) · [Maxima register measurements](https://pccar.ru/attachment.php?attachmentid=19893&d=1294851871#page=2)
+
+### Control-unit discovery
+
+With the ignition on and engine off, packed initialization commands found the engine at `EF → 10` and repeatable responders at `DC → 23` and `E7 → 18`. The transmission selector `EA` was silent or returned only zeros in earlier packed probes. DataScan reported all four IDs as active. Its capture showed `EA → 15` with 300 ms gaps between the init bytes. Direct tests reproduced that reply while retaining STOP between probes. The revised Consult Scan session found Engine and Transmission, listed `DC` and `E7` as unidentified, and resumed engine data after visiting Transmission. [Survey details and raw reply table](specs/009-other-control-units/spec.md#observed-on-the-pathfinder-2026-12-05)
+
+The factory manual documents the four-speed automatic's CONSULT data monitor. Individual transmission reads sometimes returned frames for `0x00` or `0x04` (`FF 01 00` and `FF 01 97` respectively), while the app's full mapped passes produced no supported readings. Transmission discovery is verified. Repeatable transmission live data and the identities of `DC` and `E7` remain open. [Factory A/T Data Monitor](https://jdmfsm.info/Auto/Japan/Nissan/Pathfinder/R50%20Pathfinder%20%281996-2004%29/1996%20Pathfinder%20R50%20Service%20Manual/at.pdf#page=20)
 
 ### Cold running traffic
 

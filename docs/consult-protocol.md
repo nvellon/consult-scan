@@ -34,6 +34,8 @@ host: 30                  ECU: [frames in flight] CF stop
 
 Control unit select (third init byte, PLMS): `EF` engine, `EA` automatic transmission, `DF` auto air-con, `E4` HICAS.
 
+The initialization acknowledgment is the bitwise inverse of the selector. On the 1996 Pathfinder, captures showed `EF → 10`, `EA → 15`, `DC → 23`, and `E7 → 18`. Sending the three init bytes 300 ms apart reproduced the transmission acknowledgment while retaining the normal STOP. Leading zero bytes and a trailing `FE` were observed in some handshakes. The Pathfinder client waits for the line to go quiet before sending the next command. [Vehicle observations](../specs/009-other-control-units/spec.md#observed-on-the-pathfinder-2026-12-05)
+
 Echo rule: every **command** byte comes back bit-inverted; **data** bytes (register addresses) come back unchanged.
 
 ## Example (real ECU, OpenConsult log)

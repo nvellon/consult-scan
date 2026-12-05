@@ -5,7 +5,7 @@ Full reference: [Consult-I protocol reference](consult-protocol.md). Authoritati
 ## Wire
 
 - 9600 baud, 8N1, no flow control. The cable (FTDI/CH340 + level shifter) provides the clock.
-- Init: `FF FF <unit>` → `10`. Unit byte: `EF` engine, `EA` A/T, `DF` auto A/C, `E4` HICAS (PLMS).
+- Init: `FF FF <unit>` → bitwise inverse of the selector. Examples: `EF → 10` for engine and `EA → 15` for A/T. Pathfinder init uses 300 ms between bytes. Generic PLMS also lists `DF` for auto A/C and `E4` for HICAS. See [the Pathfinder capture and unidentified responders](../specs/009-other-control-units/spec.md#observed-on-the-pathfinder-2026-12-05).
 - Command bytes are echoed **bit-inverted** (`5A`→`A5`, `D1`→`2E`, `D0`→`2F`); data bytes (register addresses) are echoed unchanged.
 - Unsupported register / invalid command → `FE`.
 - `F0` starts output: frames `FF <len> <data…>` repeated until `30`; ECU ends with `CF` (frames in flight may come first).

@@ -5,7 +5,6 @@ export const CMD = {
   INIT: [0xff, 0xff, 0xef],
   INIT_PREFIX: [0xff, 0xff],
   ENGINE_UNIT: 0xef,
-  INIT_ACK: 0x10,
   READ_REGISTER: 0x5a,
   ECU_PART_NUMBER: 0xd0,
   READ_FAULT_CODES: 0xd1,
