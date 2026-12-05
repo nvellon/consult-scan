@@ -75,7 +75,8 @@ export interface Messages {
   off: string;
   // bits
   bitsTitle: string;
-  bitsNote: string;
+  bitsIdentified: string;
+  bitsUnidentified: string;
   bit: (n: number) => string;
   // fault codes
   faultCodes: string;

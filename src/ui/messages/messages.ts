@@ -7,8 +7,7 @@ import type { Messages } from "./types";
 export const m: Messages = {
   pathfinder: {
     subtitle: "1996 Pathfinder R50 · VG33E",
-    connection:
-      "Decoded values and switch states are provisional for the VG33E. The raw bytes are shown alongside them.",
+    connection: "Decoded sensor values are provisional for the VG33E. The raw bytes are shown alongside them.",
     noRegisters: "The engine ECU connected but returned no supported registers.",
   },
   subtitle: "Maxima A32 · VQ30DE · Consult-I",
@@ -110,8 +109,8 @@ export const m: Messages = {
   on: "ON",
   off: "OFF",
   bitsTitle: "Switches & outputs",
-  bitsNote:
-    "Labels from the PLMS register table, bit positions not yet confirmed on this car. Toggle A/C, shift P/N or press the throttle and check that the right lamp changes.",
+  bitsIdentified: "Identified",
+  bitsUnidentified: "Unidentified",
   bit: (n) => `bit ${n}`,
   faultCodes: "Fault codes",
   faultCodesOf: (u) => `Fault codes — ${u}`,

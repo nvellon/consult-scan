@@ -42,6 +42,8 @@ Engine and vehicle speed were zero. Coolant was **28°C** (raw `4E`), intake air
 
 The reported raw diagnostic bytes were `13=85`, `1C=64`, `1D=64`, `1E=00`, `1F=01`, `21=F1`, `30=00`, `31=81`, `32=00`, `33=00`, `34=00`, `37=08`, `38=00`, and `39=0B`. All addresses and byte values in this list are hexadecimal.
 
+The provisional `0x13` mapping assigns bits 0–4 to closed throttle, starter signal, Park/Neutral, power steering pressure switch, and A/C request. The key-on byte `0x85` is consistent with closed throttle and Park/Neutral, and leaves bit 7 set with an unknown meaning. The factory manual lists an ambient temperature switch without a wire register or bit assignment. [PLMS register table](https://www.plmsdevelopments.com/images_ms/Generic_Nissan_ECU_Sensor_or_Data_register_table_Ver_2.pdf#page=2) · [Factory CONSULT monitor list](https://jdmfsm.info/Auto/Japan/Nissan/Pathfinder/R50%20Pathfinder%20%281996-2004%29/1996%20Pathfinder%20R50%20Service%20Manual/ec.pdf#page=47)
+
 ### Cold running traffic
 
 Speed was zero, coolant was **32–35°C**, and decoded engine speed was **1,312.5–1,375 rpm**. MAF was **1.735–1.765 V** and ECU voltage **13.44–14.32 V**. Bank 1 injector pulse width decoded as **3.98–4.28 ms** and bank 2 as **4.19–4.49 ms**. The timing byte stayed at `2D` in all 160 complete frames on that page, yielding **65° BTDC** under the generic formula. AAC fell to **10.5%** (`15`).

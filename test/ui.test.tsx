@@ -37,6 +37,19 @@ describe("LD-2xx: render smoke tests", () => {
     expect(html).toContain("Power steering switch"); // XD-201 bit label (bit 3 set)
   });
 
+  it("groups identified and unidentified switch bits with the raw input byte in both groups", () => {
+    const inputs = PARAMS.filter((param) => param.id === "bits13");
+    const html = renderToStaticMarkup(<BitsPanel params={inputs} values={{ bits13: 0x85 }} />);
+    const [identified, unidentified] = html.split("<h3>Unidentified</h3>");
+    expect(identified).toContain("<h3>Identified</h3>");
+    expect(identified).toContain("0x85");
+    expect(identified).toContain("Closed throttle");
+    expect(identified).not.toContain('title="bit 7"');
+    expect(unidentified).toContain("0x85");
+    expect(unidentified).toMatch(/class="[^"]*\bon\b[^"]*\bunlabelled\b[^"]*" title="bit 7"/);
+    expect(unidentified).not.toContain("Closed throttle");
+  });
+
   it("shows fault codes with present/past wording (FC-102)", () => {
     const html = renderToStaticMarkup(
       <FaultCodesPanel
