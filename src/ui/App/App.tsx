@@ -9,7 +9,8 @@ import { addToTrip, calibrate, DEFAULT_FUEL_SETTINGS, emptyTrip } from "@/analys
 import { pathfinderRules, VQ30DE_RULES } from "@/analysis/reference-ranges";
 import { rulesWithout, suspectParams } from "@/analysis/suspect-registers";
 import { PUBLIC_DEMO } from "@/config";
-import { downloadText, timestampForFile, toCsv } from "@/logging/csv";
+import type { CsvRecording } from "@/logging/csv";
+import { downloadText, readCsv, timestampForFile, toCsv } from "@/logging/csv";
 import type { FaultCodeReading } from "@/protocol/fault-codes";
 import type { SessionState } from "@/protocol/session";
 import { ConsultSession } from "@/protocol/session";
@@ -30,6 +31,7 @@ import {
   LiveTable,
   SimulatorPanel,
 } from "@/ui/components";
+import { CsvReplayPanel } from "@/ui/components/CsvReplayPanel";
 import { createCx } from "@/ui/lib";
 import { describeError, describeProgress, m } from "@/ui/messages";
 
@@ -80,6 +82,10 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
   const [codes, setCodes] = useState<FaultCodeReading[] | null>(null);
   const [recording, setRecording] = useState<Sample[] | null>(null);
   const recordingRef = useRef<Sample[] | null>(null);
+  const csvInput = useRef<HTMLInputElement>(null);
+  const [replay, setReplay] = useState<{ filename: string; recording: CsvRecording } | null>(null);
+  const [loadingCsv, setLoadingCsv] = useState(false);
+  const [csvError, setCsvError] = useState("");
   const traffic = useRef<string[]>([]);
   const statusFilter = useRef(new StatusFilter());
   // FU-2xx/3xx: trip and settings live in refs so the sample callback always sees the latest.
@@ -110,6 +116,7 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
   }, [state]);
 
   const connect = async (kind: TransportKind = source) => {
+    if (loadingCsv || replay) return;
     setMessage("");
     setRequesting(true);
     let transport: Transport & { describe(): string };
@@ -169,6 +176,20 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
       await s.startStreaming();
     } catch (err) {
       setMessage(describeError(err));
+    }
+  };
+
+  // LOG-301, LOG-304: offline recordings never enter the live session or its sample callback.
+  const openCsv = async (file: File) => {
+    if (session || requesting || loadingCsv || replay) return;
+    setLoadingCsv(true);
+    setCsvError("");
+    try {
+      setReplay({ filename: file.name, recording: readCsv(await file.text()) });
+    } catch (error) {
+      setCsvError(describeError(error));
+    } finally {
+      setLoadingCsv(false);
     }
   };
 
@@ -270,7 +291,7 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
             aria-label={m.vehicle}
             value={profile}
             onChange={(e) => selectVehicle(e.target.value === "maxima" ? "maxima" : "pathfinder")}
-            disabled={!!session || requesting}
+            disabled={!!session || requesting || loadingCsv || !!replay}
           >
             <option value="pathfinder">{m.vehicles.pathfinder}</option>
             <option value="maxima">{m.vehicles.maxima}</option>
@@ -280,7 +301,7 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
             aria-label={m.source}
             value={source}
             onChange={(e) => setSource(e.target.value as TransportKind)}
-            disabled={!!session || requesting}
+            disabled={!!session || requesting || loadingCsv || !!replay}
           >
             <option value="web-serial" disabled={!WebSerialTransport.isSupported()}>
               {m.sourceSerial}
@@ -297,7 +318,10 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
               className={cx("primary")}
               onClick={() => void connect()}
               disabled={
-                requesting || (pathfinder && !WebSerialTransport.isSupported() && !WebUsbFtdiTransport.isSupported())
+                requesting ||
+                loadingCsv ||
+                !!replay ||
+                (pathfinder && !WebSerialTransport.isSupported() && !WebUsbFtdiTransport.isSupported())
               }
             >
               {m.connect}
@@ -341,7 +365,9 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
 
       <main className={cx("grid")}>
         <div className={cx("col-main")}>
-          {session && session.params.length > 0 ? (
+          {replay ? (
+            <CsvReplayPanel filename={replay.filename} recording={replay.recording} onClose={() => setReplay(null)} />
+          ) : session && session.params.length > 0 ? (
             <LiveTable
               params={session.params}
               values={values}
@@ -423,7 +449,27 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
           {session && <BitsPanel params={session.params} values={values} />}
           <section className={cx("card")}>
             <h2>{m.logging}</h2>
+            {csvError && <p role="alert">{csvError}</p>}
             <div className={cx("actions")}>
+              <input
+                ref={csvInput}
+                type="file"
+                name="csvRecording"
+                accept=".csv,text/csv"
+                aria-label="CSV recording"
+                hidden
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (file) void openCsv(file);
+                }}
+              />
+              <button
+                disabled={!!session || requesting || loadingCsv || !!replay}
+                onClick={() => csvInput.current?.click()}
+              >
+                {loadingCsv ? "Opening CSV…" : "Open CSV"}
+              </button>
               <button
                 onClick={toggleRecording}
                 disabled={!recording && (!connected || !session?.params.length)}

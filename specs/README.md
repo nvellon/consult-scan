@@ -11,7 +11,7 @@ Workflow: [Spec-driven development](../docs/spec-driven-development.md). Statuse
 | 004 | [Live data dashboard](004-live-dashboard/spec.md) | LD | implemented |
 | 005 | [Reference ranges & checks (VQ30DE)](005-reference-ranges/spec.md) | RR | implemented (ranges unverified) |
 | 006 | [Fault codes](006-fault-codes/spec.md) | FC | implemented |
-| 007 | [Data logging](007-data-logging/spec.md) | LOG | implemented |
+| 007 | [Data logging and CSV replay](007-data-logging/spec.md) | LOG | implemented |
 | 008 | [Maximum data coverage (full register map, bit labels, deep scan)](008-extended-data/spec.md) | XD | implemented |
 | 009 | [Other control units (A/T, climate)](009-other-control-units/spec.md) | CU | implemented |
 | 010 | [Fuel consumption (derived)](010-fuel-consumption/spec.md) | FU | implemented (injector size unverified) |
@@ -25,7 +25,6 @@ Nothing is `verified-on-car` yet. First real-car data (ECU 23710-44U01, 2026-10-
 ## Backlog (no spec yet)
 
 - Gauges view / full-screen dashboard
-- CSV replay mode (load a recorded file instead of the car)
 - Fuel columns (L/h, L/100 km) in the CSV export
 - Confirm bit positions (008) and A/T presence (009) after a car session
 - ABS / airbag units: select bytes unknown — wider select-byte scan needs a spec

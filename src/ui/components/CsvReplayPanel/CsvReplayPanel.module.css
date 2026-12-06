@@ -1,0 +1,38 @@
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+}
+
+.panel h2 {
+  margin-top: 0;
+}
+
+.filename {
+  overflow-wrap: anywhere;
+}
+
+.controls {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.timeline {
+  display: grid;
+  gap: 4px;
+}
+
+.readings {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.readings th,
+.readings td {
+  border-bottom: 1px solid var(--border);
+  padding: 6px 8px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
