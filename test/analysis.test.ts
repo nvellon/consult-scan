@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Sample } from "@/analysis";
 import { detectCondition, evaluateValue, historyFindings, o2SwitchCount, rulesFor, VQ30DE_RULES } from "@/analysis";
+import { pathfinderRules } from "@/analysis/reference-ranges";
 import { toCsv } from "@/logging";
 import { param } from "@/protocol";
 import { stripFtdiStatus } from "@/transport";
@@ -29,6 +30,35 @@ describe("RR-3xx: range evaluation", () => {
   it("applies 'always' rules in every condition", () => {
     expect(rulesFor("coolant", "cold", VQ30DE_RULES)).toHaveLength(1);
     expect(rulesFor("coolant", "warm-idle", VQ30DE_RULES)).toHaveLength(2);
+  });
+});
+
+describe("RR-204/205: Pathfinder reference ranges", () => {
+  const idle = { rpm: 775, coolant: 84, speed: 0, tps: 0.48, bits13: 0x85 };
+
+  it("uses the VG33E idle ranges and omits provisional timing", () => {
+    const rules = pathfinderRules("warm-idle", idle);
+    expect(rulesFor("rpm", "warm-idle", rules)[0]?.range).toEqual({ min: 700, max: 800 });
+    expect(rulesFor("injRh", "warm-idle", rules)[0]?.range).toEqual({ min: 2.4, max: 3.2 });
+    expect(rulesFor("timing", "warm-idle", rules)).toHaveLength(0);
+  });
+
+  it.each([{ speed: 1 }, { coolant: 70 }, { bits13: 0x81 }, { bits13: 0x95 }, { bits13: undefined }])(
+    "does not show idle ranges when inspection conditions fail: %o",
+    (live) => expect(pathfinderRules("warm-idle", { ...idle, ...live })).toHaveLength(0),
+  );
+
+  it("requires the closed throttle input for key-on TPS", () => {
+    expect(pathfinderRules("engine-off", { rpm: 0, speed: 0, bits13: 0x84 }).map((r) => r.param)).toEqual(["battery"]);
+    expect(pathfinderRules("engine-off", { rpm: 0, speed: 0, bits13: 0x85 }).map((r) => r.param)).toEqual([
+      "battery",
+      "tps",
+    ]);
+  });
+
+  it("uses the steady 2,000 rpm range at a warm standstill", () => {
+    const rules = pathfinderRules("warm-2000", { ...idle, rpm: 2000, bits13: 0x84 });
+    expect(rulesFor("mafLh", "warm-2000", rules)[0]?.range).toEqual({ min: 1.5, max: 2.1 });
   });
 });
 

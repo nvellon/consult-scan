@@ -13,7 +13,7 @@ import type { FuelPanelProps } from "./types";
 const cx = createCx(styles);
 
 /** FU-401/402: derived fuel consumption, trip and calibration. */
-export function FuelPanel({ values, trip, settings, onReset, onCalibrate, onSettings }: FuelPanelProps) {
+export function FuelPanel({ provisional, values, trip, settings, onReset, onCalibrate, onSettings }: FuelPanelProps) {
   const t = m.fuel;
   const [showSettings, setShowSettings] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -21,6 +21,7 @@ export function FuelPanel({ values, trip, settings, onReset, onCalibrate, onSett
   const avg = tripAverage(trip);
   const condition = detectCondition(values);
   const implausible =
+    !provisional &&
     condition === "warm-idle" &&
     (rate.litresPerHour < IDLE_PLAUSIBLE_LH[0] || rate.litresPerHour > IDLE_PLAUSIBLE_LH[1]);
   const lh = m.unit["L/h"] ?? "L/h";
@@ -57,7 +58,7 @@ export function FuelPanel({ values, trip, settings, onReset, onCalibrate, onSett
       <div className={cx("card-head")}>
         <h2>{t.title}</h2>
         <span className={cx("tag")} title={t.calculatedTitle}>
-          {t.calculated}
+          {provisional ? t.provisional : t.calculated}
         </span>
       </div>
       <div className={cx("fuel-big")}>
@@ -104,7 +105,7 @@ export function FuelPanel({ values, trip, settings, onReset, onCalibrate, onSett
           {num("deadTime14Ms", t.deadTime, 0.05)}
           {num("deadTimeSlopeMsPerV", t.deadTimeSlope, 0.01)}
           {num("calibration", t.calibration, 0.01)}
-          <p className={cx("small muted")}>{t.settingsNote}</p>
+          <p className={cx("small muted")}>{provisional ? t.provisionalSettingsNote : t.settingsNote}</p>
         </div>
       )}
     </section>

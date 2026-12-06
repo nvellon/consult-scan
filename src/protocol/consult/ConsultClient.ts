@@ -96,11 +96,17 @@ export class ConsultClient {
   }
 
   /** CP-301: read stored self-diagnostic codes. */
-  async readFaultCodes(): Promise<FaultCodeReading[]> {
-    await this.command([CMD.READ_FAULT_CODES]);
-    const frame = await this.readFrame();
-    await this.halt();
-    return parseFaultCodes(frame);
+  async readFaultCodes(provisional = false): Promise<FaultCodeReading[]> {
+    let frame: Uint8Array;
+    try {
+      await this.command([CMD.READ_FAULT_CODES]);
+      frame = await this.readFrame();
+      await this.halt();
+    } catch (err) {
+      await this.recover().catch(() => undefined);
+      throw err;
+    }
+    return parseFaultCodes(frame, provisional);
   }
 
   /** CP-302: erase stored codes. Caller must have the user's confirmation. */

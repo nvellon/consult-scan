@@ -60,6 +60,37 @@ describe("DX-105: coverage", () => {
   });
 });
 
+describe("DX-219–223: Pathfinder checks", () => {
+  const idle = { rpm: 850, coolant: 84, speed: 0, tps: 0.48, bits13: 0x85, mafLh: 1.9 };
+
+  it("uses VG33E idle and MAF references and leaves Maxima diagnoses out of coverage", () => {
+    const d = diagnose(ctx(steady(idle, 4)), "pathfinder");
+    expect(d.problems.map((p) => p.id)).toEqual(["DX-220", "DX-223"]);
+    expect(d.coverage.map((c) => c.id)).toEqual(["DX-219", "DX-220", "DX-221", "DX-222", "DX-223"]);
+    expect(diagnose(ctx(steady({ ...idle, bits13: 0x95 }, 4)), "pathfinder").problems).toEqual([]);
+  });
+
+  it("compares key-on ECU voltage with the VG33E range", () => {
+    const keyOn = { rpm: 0, speed: 0, battery: 10.5 };
+    expect(diagnose(ctx(steady(keyOn, 4)), "pathfinder").problems.map((p) => p.id)).toEqual(["DX-219"]);
+  });
+
+  it("checks front O2 banks independently and waits for a continuous 10 s window", () => {
+    const at2000 = { ...idle, rpm: 2000, tps: 0.86, bits13: 0x84, o2Lh: 0.2 };
+    const samples = steady(at2000, 11).map((sample, i) => ({
+      ...sample,
+      values: { ...sample.values, o2Lh: i % 25 < 12 ? 0.2 : 0.8 },
+    }));
+    const healthy = diagnose(ctx(samples), "pathfinder");
+    expect(healthy.coverage.find((c) => c.id === "DX-221")?.status).toBe("ok");
+    expect(healthy.coverage.find((c) => c.id === "DX-222")?.status).toBe("waiting");
+    const stuck = diagnose(ctx(steady(at2000, 11)), "pathfinder");
+    expect(stuck.problems.map((p) => p.id)).toEqual(["DX-221"]);
+    const gap = diagnose(ctx([...steady(at2000, 5), ...steady(at2000, 6, 7_000)]), "pathfinder");
+    expect(gap.coverage.find((c) => c.id === "DX-221")?.status).toBe("waiting");
+  });
+});
+
 describe("DX-2xx: healthy car (simulator) raises nothing", () => {
   it("warm idle then 2000 rpm", () => {
     const d = diagnose(

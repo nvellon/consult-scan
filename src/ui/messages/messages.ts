@@ -69,7 +69,7 @@ export const m: Messages = {
     initFailed:
       "ECU did not answer the init sequence. Check ignition is ON, the cable is in the 14-pin Consult socket, and the right serial port is selected.",
     unitInitFailed: (b) => `Control unit 0x${b} did not answer the init sequence.`,
-    clearNotAllowed: "Clearing codes is only enabled for the engine ECU.",
+    clearNotAllowed: "Clearing codes is only enabled for the Maxima engine ECU.",
     calibrateTooShort: (min, have) => `Need at least ${min} L on the trip to calibrate (have ${have} L).`,
     calibrateBadInput: "Enter the litres pumped at the fill-up.",
   },
@@ -152,6 +152,9 @@ export const m: Messages = {
   fuel: {
     title: "Fuel consumption",
     calculated: "calculated",
+    provisional: "provisional estimate",
+    provisionalSettingsNote:
+      "The Pathfinder preset uses 246 cc/min at 3 bar from a VG33E replacement injector specification and assumes injector dead time. Use a fill-up to calibrate the trip estimate.",
     calculatedTitle: "Derived from injector pulse width; see spec 010",
     implausible: "Idle consumption looks implausible — check the injector settings.",
     duration: (h, min) => (h ? `${h} h ${min} min` : `${min} min`),

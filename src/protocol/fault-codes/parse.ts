@@ -9,6 +9,8 @@
  * available to the European A32 ECU): http://pdf.textfiles.com/manuals/AUTOMOBILE/NISSAN/maxima/1995/ec.pdf
  * Right bank = bank 1 (P0130), left bank = bank 2 (P0150).
  */
+import { formatRaw } from "@/protocol/registers";
+
 import { NO_MALFUNCTION } from "./constants";
 import { BY_CODE } from "./table";
 import type { FaultCodeInfo, FaultCodeReading } from "./types";
@@ -31,14 +33,22 @@ export function lookupFaultCode(code: number, byte = encodeFaultCode(code)): Fau
 }
 
 /** Parses a D1 response frame: pairs of [code byte, startsSinceObserved]. Drops "55 no malfunction". */
-export function parseFaultCodes(frame: Uint8Array): FaultCodeReading[] {
-  if (frame.length % 2 !== 0) throw new Error(`Invalid fault code frame length ${frame.length}`);
+export function parseFaultCodes(frame: Uint8Array, provisional = false): FaultCodeReading[] {
+  if ((provisional && frame.length === 0) || frame.length % 2 !== 0)
+    throw new Error(`Invalid fault code frame length ${frame.length}`);
   const out: FaultCodeReading[] = [];
   for (let i = 0; i < frame.length; i += 2) {
     const byte = frame[i]!;
     const code = decodeFaultByte(byte);
-    if (code === NO_MALFUNCTION) continue;
-    out.push({ ...lookupFaultCode(code, byte), startsSinceObserved: frame[i + 1]! });
+    const startsSinceObserved = frame[i + 1]!;
+    if (code === NO_MALFUNCTION && (!provisional || startsSinceObserved === 0)) continue;
+    const info = provisional
+      ? {
+          code,
+          name: `Provisional CONSULT decoding (raw ${formatRaw([byte, startsSinceObserved])})`,
+        }
+      : lookupFaultCode(code, byte);
+    out.push({ ...info, startsSinceObserved });
   }
   return out;
 }

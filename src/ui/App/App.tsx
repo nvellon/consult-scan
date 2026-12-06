@@ -6,7 +6,7 @@ import type { Sample } from "@/analysis/evaluate";
 import { evaluateAll, StatusFilter, windowMean } from "@/analysis/evaluate";
 import type { FuelSettings, TripState } from "@/analysis/fuel";
 import { addToTrip, calibrate, DEFAULT_FUEL_SETTINGS, emptyTrip } from "@/analysis/fuel";
-import { VQ30DE_RULES } from "@/analysis/reference-ranges";
+import { pathfinderRules, VQ30DE_RULES } from "@/analysis/reference-ranges";
 import { rulesWithout, suspectParams } from "@/analysis/suspect-registers";
 import { PUBLIC_DEMO } from "@/config";
 import { downloadText, timestampForFile, toCsv } from "@/logging/csv";
@@ -49,6 +49,16 @@ const cx = createCx(styles);
 
 type VehicleProfile = "pathfinder" | "maxima";
 
+const FUEL_PRESETS: Record<VehicleProfile, FuelSettings> = {
+  maxima: DEFAULT_FUEL_SETTINGS,
+  // FU-304: provisional VG33E replacement-injector flow and assumed dead time.
+  pathfinder: { ...DEFAULT_FUEL_SETTINGS, injectorCcMin: 246 },
+};
+
+function fuelStorageKey(key: string, profile: VehicleProfile): string {
+  return profile === "maxima" ? key : `${key}.${profile}`;
+}
+
 function defaultSource(profile: VehicleProfile, demo: boolean): TransportKind {
   if ((!demo || profile === "pathfinder") && WebSerialTransport.isSupported()) return "web-serial";
   return profile === "pathfinder" ? "web-usb-ftdi" : "simulator";
@@ -74,20 +84,21 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
   const statusFilter = useRef(new StatusFilter());
   // FU-2xx/3xx: trip and settings live in refs so the sample callback always sees the latest.
   const [fuelSettings, setFuelSettingsState] = useState<FuelSettings>(() =>
-    loadJson(FUEL_SETTINGS_KEY, DEFAULT_FUEL_SETTINGS),
+    loadJson(fuelStorageKey(FUEL_SETTINGS_KEY, profile), FUEL_PRESETS[profile]),
   );
   const fuelSettingsRef = useRef(fuelSettings);
-  const trip = useRef<TripState>({ ...loadJson(FUEL_TRIP_KEY, emptyTrip()), lastT: undefined });
+  const [initialTrip] = useState(() => loadJson(fuelStorageKey(FUEL_TRIP_KEY, profile), emptyTrip()));
+  const trip = useRef<TripState>({ ...initialTrip, lastT: undefined });
   const lastTripSave = useRef(0);
 
   const setFuelSettings = (s: FuelSettings) => {
     fuelSettingsRef.current = s;
     setFuelSettingsState(s);
-    saveJson(FUEL_SETTINGS_KEY, s);
+    saveJson(fuelStorageKey(FUEL_SETTINGS_KEY, profile), s);
   };
   const resetTrip = () => {
     trip.current = emptyTrip();
-    saveJson(FUEL_TRIP_KEY, trip.current);
+    saveJson(fuelStorageKey(FUEL_TRIP_KEY, profile), trip.current);
     setTick((n) => n + 1);
   };
 
@@ -132,11 +143,15 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
         onProgress: (p) => setMessage(describeProgress(p)),
         onSample: (sample) => {
           recordingRef.current?.push(sample);
-          if (pathfinder || s.unit !== "engine") return;
+          const { rpm, injLh, injRh } = sample.values;
+          if (s.unit !== "engine" || rpm === undefined || (injLh === undefined && injRh === undefined)) {
+            trip.current.lastT = undefined;
+            return;
+          }
           addToTrip(trip.current, sample.t, sample.values, fuelSettingsRef.current);
           if (sample.t - lastTripSave.current > TRIP_SAVE_MS) {
             lastTripSave.current = sample.t;
-            saveJson(FUEL_TRIP_KEY, { ...trip.current, lastT: undefined });
+            saveJson(fuelStorageKey(FUEL_TRIP_KEY, profile), { ...trip.current, lastT: undefined });
           }
         },
       },
@@ -163,6 +178,12 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
   };
 
   const selectVehicle = (vehicle: VehicleProfile) => {
+    saveJson(fuelStorageKey(FUEL_TRIP_KEY, profile), { ...trip.current, lastT: undefined });
+    const settings = loadJson(fuelStorageKey(FUEL_SETTINGS_KEY, vehicle), FUEL_PRESETS[vehicle]);
+    fuelSettingsRef.current = settings;
+    setFuelSettingsState(settings);
+    trip.current = { ...loadJson(fuelStorageKey(FUEL_TRIP_KEY, vehicle), emptyTrip()), lastT: undefined };
+    lastTripSave.current = 0;
     setProfile(vehicle);
     saveJson(VEHICLE_PROFILE_KEY, { profile: vehicle });
     setMessage("");
@@ -187,6 +208,8 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
 
   const disconnect = async () => {
     await session?.disconnect();
+    trip.current.lastT = undefined;
+    saveJson(fuelStorageKey(FUEL_TRIP_KEY, profile), trip.current);
     if (recordingRef.current) toggleRecording();
     setSession(null);
   };
@@ -195,7 +218,8 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
     if (!session) return;
     try {
       await session.selectUnit(unit, () => restoreDeepScan(session));
-      if (!pathfinder) setCodes(await session.readFaultCodes());
+      trip.current.lastT = undefined;
+      setCodes(pathfinder ? null : await session.readFaultCodes());
       if (pathfinder) setMessage(session.params.length ? "" : m.pathfinder.noRegisters(m.units[unit]));
       await session.startStreaming();
     } catch (err) {
@@ -212,7 +236,11 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
   // RC-101..105: per-ECU suspect registers get no ranges.
   const partNumber = session?.partNumber;
   const suspect = useMemo(() => (isEngine ? suspectParams(partNumber) : new Map()), [partNumber, isEngine]);
-  const rules = useMemo(() => (pathfinder ? [] : rulesWithout(VQ30DE_RULES, suspect)), [pathfinder, suspect]);
+  const profileRules = pathfinder ? pathfinderRules(condition, values) : VQ30DE_RULES;
+  const rules = useMemo(() => (isEngine ? rulesWithout(profileRules, suspect) : []), [isEngine, profileRules, suspect]);
+  const previousRules = useRef(rules);
+  if (pathfinder && previousRules.current !== rules) statusFilter.current = new StatusFilter();
+  previousRules.current = rules;
   // RR-305: hold a new status 2 s before showing it.
   const evaluations = statusFilter.current.update(
     evaluateAll(judged, condition, rules),
@@ -224,8 +252,8 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
   const connected = state === "idle" || state === "streaming" || state === "busy";
   // DX-101: engine-only; codes shown are the engine ECU's while on the engine tab.
   const diagnosis =
-    !pathfinder && session && connected && isEngine
-      ? diagnose({ samples: session.history, latest: values, codes, fuel: fuelSettings })
+    session && connected && isEngine
+      ? diagnose({ samples: session.history, latest: values, codes, fuel: fuelSettings }, profile)
       : null;
   const sim = session?.transport instanceof SimulatorTransport ? session.transport.ecu : null;
 
@@ -334,24 +362,29 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
           )}
         </div>
         <aside className={cx("col-side")}>
-          {!pathfinder && session && connected && isEngine && (
-            <FuelPanel
-              values={values}
-              trip={trip.current}
-              settings={fuelSettings}
-              onReset={resetTrip}
-              onSettings={setFuelSettings}
-              onCalibrate={(pumped) => {
-                try {
-                  setFuelSettings(calibrate(fuelSettings, trip.current.litres, pumped));
-                  resetTrip();
-                  return null;
-                } catch (err) {
-                  return describeError(err);
-                }
-              }}
-            />
-          )}
+          {session &&
+            connected &&
+            isEngine &&
+            values.rpm !== undefined &&
+            (values.injLh !== undefined || values.injRh !== undefined) && (
+              <FuelPanel
+                provisional={pathfinder}
+                values={values}
+                trip={trip.current}
+                settings={fuelSettings}
+                onReset={resetTrip}
+                onSettings={setFuelSettings}
+                onCalibrate={(pumped) => {
+                  try {
+                    setFuelSettings(calibrate(fuelSettings, trip.current.litres, pumped));
+                    resetTrip();
+                    return null;
+                  } catch (err) {
+                    return describeError(err);
+                  }
+                }}
+              />
+            )}
           {session && connected && (
             <CoveragePanel
               session={session}
@@ -360,13 +393,17 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
               onMessage={setMessage}
             />
           )}
-          {!pathfinder && (
+          {(!pathfinder || (session && connected && isEngine)) && (
             <FaultCodesPanel
               title={session && !isEngine ? m.faultCodesOf(m.units[session.unit]) : m.faultCodes}
-              canClear={!session || UNITS[session.unit].canClearCodes}
+              canClear={!pathfinder && (!session || UNITS[session.unit].canClearCodes)}
               codes={codes}
-              disabled={!connected}
+              disabled={!connected || state === "busy"}
               onRead={async () => {
+                if (pathfinder) {
+                  setCodes(null);
+                  setMessage("");
+                }
                 try {
                   setCodes(await session!.readFaultCodes());
                 } catch (err) {

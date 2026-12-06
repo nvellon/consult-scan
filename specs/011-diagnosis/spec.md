@@ -43,6 +43,22 @@ These are heuristics from common Nissan VQ/Consult diagnostics, **not** a diagno
 | DX-217 | High idle fuel use | Warm idle derived fuel > 2.5 L/h (spec 010 defaults) | possible |
 | DX-218 | Stored fault codes | Every DTC becomes a problem: present (0 starts) `bad` likely, past `warn` possible, with its hint | likely / possible |
 
+### Pathfinder VG33E (DX-219–223)
+
+Use the existing Possible problems panel on the connected Pathfinder engine tab with the checks below. The Maxima keeps DX-201–218. Pathfinder coverage lists only the checks available for its profile.
+
+| ID | Check | Acceptance criterion |
+|---|---|---|
+| DX-219 | Compare the 3 s mean ECU voltage at key-on, engine off with the 11–14 V reference. | 10.5 V produces a hint to compare against voltage at the battery terminals. |
+| DX-220 | Compare 3 s of warm, unloaded idle speed with 700–800 rpm. | 850 rpm produces a possible idle-speed issue under the matching conditions. |
+| DX-221 | Count front O₂ bank 1 cycles in a continuous 10 s warm, stationary window near 2,000 rpm. Infer lean at or below 0.3 V and rich at or above 0.6 V. Ignore intermediate values. | At most five full cycles produces a possible slow-switching hint. |
+| DX-222 | Apply the DX-221 check independently to bank 2. | With bank 2 missing, its check waits even if bank 1 has data. |
+| DX-223 | Compare the 3 s mean MAF voltage at warm unloaded idle with 1.0–1.7 V. | 1.9 V produces a hint to inspect the intake and MAF signal. |
+
+References and condition gating come from [RR-204/205](../005-reference-ranges/spec.md) and the 1996 Pathfinder FSM [EC-27–29](https://jdmfsm.info/Auto/Japan/Nissan/Pathfinder/R50%20Pathfinder%20%281996-2004%29/1996%20Pathfinder%20R50%20Service%20Manual/ec.pdf#page=27) and [EC-79](https://jdmfsm.info/Auto/Japan/Nissan/Pathfinder/R50%20Pathfinder%20%281996-2004%29/1996%20Pathfinder%20R50%20Service%20Manual/ec.pdf#page=79). Gaps over one second break an inspection window. The voltage-based O₂ interpretation and 0x13 condition gating are provisional pending verification against the truck and a second scan tool. Timing, load, catalyst, switch, and fault-code diagnoses require separate Pathfinder evidence before they can be enabled.
+
+Implementation and tests are in `src/analysis/diagnosis/pathfinderRules.ts`, `test/diagnosis.test.ts`, and `test/ui.dom.test.tsx`.
+
 ### UI (DX-3xx)
 | ID | Requirement | Acceptance criterion |
 |---|---|---|

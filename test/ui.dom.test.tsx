@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -38,6 +38,7 @@ describe("LD-101: connect to the simulator from the UI", () => {
 it("offers both scan tools and lets Pathfinder users select a discovered unit", async () => {
   const user = userEvent.setup();
   const transport = new SimulatorTransport({ frameIntervalMs: 2 });
+  transport.ecu.engine.coolant = 85;
   vi.spyOn(WebSerialTransport, "isSupported").mockReturnValue(true);
   vi.spyOn(WebSerialTransport, "request").mockResolvedValue(transport as unknown as WebSerialTransport);
   render(<App demo={false} />);
@@ -45,11 +46,28 @@ it("offers both scan tools and lets Pathfinder users select a discovered unit", 
   await user.click(screen.getByRole("button", { name: "Connect" }));
   const scanUnits = await screen.findByRole("button", { name: "Scan control units" }, { timeout: 8000 });
   expect(screen.getByRole("button", { name: /Deep scan 0x00/ })).toBeEnabled();
+  expect(await screen.findByRole("heading", { name: "Fuel consumption" })).toBeVisible();
+  expect(screen.getByText("provisional estimate")).toBeVisible();
+  expect(screen.getByRole("heading", { name: /Possible problems/ })).toBeVisible();
+  expect(screen.getByText(/of 5 checks run/)).toBeVisible();
+  const faultCodes = (await screen.findByRole("heading", { name: "Fault codes" })).closest("section")!;
+  expect(within(faultCodes).getByText("Not read yet.")).toBeVisible();
+  expect(within(faultCodes).queryByRole("button", { name: "Clear…" })).toBeNull();
+  await user.click(within(faultCodes).getByRole("button", { name: "Read" }));
+  expect(await within(faultCodes).findByText("Provisional CONSULT decoding (raw 34 03)")).toBeVisible();
+  const rpmRow = (await screen.findByText("Engine speed", { exact: true })).closest("tr")!;
+  expect(await within(rpmRow).findByText("700–800")).toBeVisible();
+  await waitFor(() => expect(rpmRow.querySelector("svg rect")).toBeInTheDocument());
+  await user.click(screen.getByRole("button", { name: "Settings" }));
+  expect(screen.getByRole("spinbutton", { name: "Injector flow, cc/min (estimate)" })).toHaveValue(246);
   await user.click(scanUnits);
   await user.click(await screen.findByRole("button", { name: "Transmission" }, { timeout: 15_000 }));
   expect(
     await screen.findByText(/\(Transmission\).*known registers probed/, undefined, { timeout: 8000 }),
   ).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Fuel consumption" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: /Possible problems/ })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Fault codes" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Disconnect" }));
 }, 30_000);
 

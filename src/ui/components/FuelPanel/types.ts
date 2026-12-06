@@ -2,6 +2,7 @@ import type { FuelSettings, TripState } from "@/analysis/fuel";
 import type { ParamValues } from "@/protocol/registers";
 
 export interface FuelPanelProps {
+  provisional?: boolean;
   values: ParamValues;
   trip: TripState;
   settings: FuelSettings;
