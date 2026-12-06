@@ -43,7 +43,7 @@ leftover state from a previous session.
 | ID | Requirement | Acceptance criterion |
 |---|---|---|
 | CP-501 | MUST probe each known register once per connection; `FE` = unsupported; the ECU must remain usable afterwards. | Simulator: `0x29` → false, next probe → true. |
-| CP-502 | If no register probes as supported, SHOULD fall back to the `verified` register set. | Code path in `session.detect`. |
+| CP-502 | If the Maxima engine probe finds no supported parameters, SHOULD fall back to the fixed legacy engine parameter set. | The simulator test checks the exact parameter IDs and stream order. |
 | CP-503 | A probe that gets no frame (timeout) MUST count as unsupported: register `0xFE` echoes as `FE`, indistinguishable from the invalid reply. | Deep scan over 0x00–0xFF completes in the simulator. |
 
 ## Register map (from OpenConsult / PLMS; ✔ = confirmed in a real log or widely documented)
@@ -91,4 +91,4 @@ Active tests (`0A`-family commands), ROM reads, Consult-II.
 | CP-201..202 | `consult.ts › readPartNumber, formatPartNumber` | replay; "CP-202" |
 | CP-301..302 | `consult.ts › readFaultCodes, clearFaultCodes` | replay; `test/simulator.test.ts` "clears fault codes (CP-302)" |
 | CP-401..405 | `consult.ts › stream`, `src/protocol/registers/` | replay; `robustness.test.ts` "CP-402"; "LD-102: paging" |
-| CP-501..502 | `consult.ts › probeRegister`, `session.ts › detectParams` | "reports unsupported registers with FE (CP-501)" |
+| CP-501..502 | `ConsultClient.ts › probeRegister`, `ConsultSession.ts › detect` | `test/simulator.test.ts` |

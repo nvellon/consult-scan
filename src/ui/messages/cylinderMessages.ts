@@ -80,7 +80,7 @@ export const cylinderMessages: CylinderMessages = {
     moving: "Vehicle must be stationary.",
     "no-data": "Waiting for live data.",
   },
-  notInPN: "P/N switch reads OFF — put the selector in P (bit position unverified).",
+  notInPN: "P/N switch reads OFF. Confirm the selector is in Park.",
   phase: {
     baseline: (c, r) => `Round ${r}: measuring baseline before cylinder ${c}…`,
     cut: (c, r) => `Round ${r}: cylinder ${c} switched off…`,
@@ -129,7 +129,7 @@ export const cylinderMessages: CylinderMessages = {
   specStandard: "Standard, kPa",
   specMinimum: "Minimum, kPa",
   specMaxDiff: "Max difference, kPa",
-  specNote: "VQ30DE values from memory of the FSM (EM section), unverified — replace with your manual's values.",
+  specNote: "Enter the VQ30DE compression limits from your vehicle’s service manual (EM section).",
   spread: (v) => `Spread ${v}`,
   reason: {
     "below-minimum": "below minimum",

@@ -32,8 +32,3 @@ tr:global(.st-warn) .expected {
 tr:global(.st-bad) .expected {
   color: var(--bad);
 }
-.raw {
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  font-size: 10px;
-  color: var(--muted);
-}

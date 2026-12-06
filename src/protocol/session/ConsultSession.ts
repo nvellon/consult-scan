@@ -8,7 +8,7 @@ import type { ConsultTimings, StreamHandle } from "@/protocol/consult";
 import { ConsultClient, ConsultError, DEFAULT_TIMINGS } from "@/protocol/consult";
 import type { FaultCodeReading } from "@/protocol/fault-codes";
 import type { ParamDef, ParamValues, RawValues } from "@/protocol/registers";
-import { pageParams, PARAMS, paramsForRegisters, registersOf, undocumentedParam } from "@/protocol/registers";
+import { pageParams, param, paramsForRegisters, registersOf, undocumentedParam } from "@/protocol/registers";
 import type { UnitId } from "@/protocol/units";
 import { UNIT_LIST, UNITS } from "@/protocol/units";
 import type { Transport } from "@/transport/types";
@@ -16,6 +16,22 @@ import type { Transport } from "@/transport/types";
 import { HISTORY_LIMIT, PATHFINDER_UNIDENTIFIED_UNIT_SELECTORS, PATHFINDER_UNIT_BYTE_SPACING_MS } from "./constants";
 import { PATHFINDER_PARAMS } from "./pathfinderParams";
 import type { SessionEvents, SessionState, UnitDetection } from "./types";
+
+// CP-502: stream the established Maxima channels when probes yield no supported parameters.
+const MAXIMA_ENGINE_FALLBACK_PARAMS = [
+  "rpm",
+  "rpmRef",
+  "mafLh",
+  "coolant",
+  "o2Lh",
+  "speed",
+  "battery",
+  "tps",
+  "injLh",
+  "timing",
+  "aac",
+  "afAlphaLh",
+].map((id) => param(id));
 
 export class ConsultSession {
   readonly client: ConsultClient;
@@ -98,8 +114,7 @@ export class ConsultSession {
       const mapped = new Set(registersOf(params));
       params = [...params, ...[...supported].filter((reg) => !mapped.has(reg)).map(undocumentedParam)];
     }
-    // CP-502: an engine ECU that answers nothing to probes still gets the well-known set.
-    if (!params.length && unitId === "engine" && !pathfinderEngine) params = PARAMS.filter((p) => p.verified);
+    if (!params.length && unitId === "engine" && !pathfinderEngine) params = MAXIMA_ENGINE_FALLBACK_PARAMS;
     const detection: UnitDetection = { params, undocumented: [] };
     this.detected.set(unitId, detection);
     return detection;

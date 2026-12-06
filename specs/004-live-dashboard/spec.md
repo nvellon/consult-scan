@@ -21,7 +21,7 @@
 | LD-201 | Group values: Engine, Air/fuel, Ignition, Sensors. Each row: friendly name, FSM monitor name, value + unit, expected range, status dot, 30 s trend sparkline with the expected band shaded. | LiveTable. |
 | LD-202 | Rows MUST be coloured by status from 005 (ok/warn/bad/na), with the reason shown under the expected range. | Inject "vacuum leak" → A/F rows turn yellow/red. |
 | LD-203 | Show the detected engine condition and a summary count of out-of-range values in the header. | Status bar. |
-| LD-204 | Unverified registers are tagged "unverified". | Tag visible. |
+| LD-204 | Register verification status MUST stay in development notes. | The dashboard displays readings without verification badges. |
 | LD-205 | Digital registers (0x13, 0x1E, 0x1F) show as 8 bit-lamps + hex, with a note that labels are unknown. | BitsPanel. |
 | LD-206 | UI refresh MUST be throttled (≤5 renders/s) independent of frame rate. | `UI_REFRESH_MS = 200`. |
 | LD-207 | Layout MUST work from 360 px wide to desktop; dark mode follows the system. | CSS media queries. |

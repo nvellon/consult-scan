@@ -2,9 +2,8 @@
 import type { ParamDef } from "@/protocol/registers";
 import { u8 } from "@/protocol/registers";
 
-export const at = (d: Omit<ParamDef, "verified" | "group" | "digits"> & { digits?: number }): ParamDef => ({
+export const at = (d: Omit<ParamDef, "group" | "digits"> & { digits?: number }): ParamDef => ({
   digits: 0,
-  verified: false,
   group: "transmission",
   ...d,
 });

@@ -2,13 +2,13 @@
  * Consult-I engine live-data register map and decoders.
  * Spec: specs/001-consult-protocol/spec.md (CP-4xx), specs/008-extended-data/spec.md (XD-1xx, XD-2xx)
  * Sources: OpenConsult (jonsim/openconsult), PLMS "Generic Nissan ECU register table v2".
- * `verified: false` = not yet confirmed on the A32 VQ30DE ECU.
+ * Capture evidence and outstanding checks are recorded in specs/013-a32-register-corrections/spec.md.
  */
 import { BIT_LABELS } from "./constants";
 import { u8, u16 } from "./decoders";
 import type { Def, ParamDef, ParamId } from "./types";
 
-const def = (d: Def): ParamDef => ({ digits: 0, verified: false, ...d });
+const def = (d: Def): ParamDef => ({ digits: 0, ...d });
 
 export const PARAMS: readonly ParamDef[] = [
   def({
@@ -19,7 +19,6 @@ export const PARAMS: readonly ParamDef[] = [
     group: "engine",
     registers: [0x00, 0x01],
     decode: (b) => u16(b) * 12.5,
-    verified: true,
   }),
   def({
     id: "rpmRef",
@@ -34,7 +33,6 @@ export const PARAMS: readonly ParamDef[] = [
       const raw = v > 0 ? Math.min(0xffff, Math.round(2_494_000 / v)) : 0;
       return [raw >> 8, raw & 0xff];
     },
-    verified: true,
   }),
   def({
     id: "mafLh",
@@ -45,7 +43,6 @@ export const PARAMS: readonly ParamDef[] = [
     registers: [0x04, 0x05],
     decode: (b) => u16(b) * 0.005,
     digits: 2,
-    verified: true,
   }),
   def({
     id: "mafRh",
@@ -65,7 +62,6 @@ export const PARAMS: readonly ParamDef[] = [
     group: "sensors",
     registers: [0x08],
     decode: (b) => u8(b) - 50,
-    verified: true,
   }),
   def({
     id: "o2Lh",
@@ -76,7 +72,6 @@ export const PARAMS: readonly ParamDef[] = [
     registers: [0x09],
     decode: (b) => u8(b) * 0.01,
     digits: 2,
-    verified: true,
   }),
   def({
     id: "o2Rh",
@@ -96,7 +91,6 @@ export const PARAMS: readonly ParamDef[] = [
     group: "engine",
     registers: [0x0b],
     decode: (b) => u8(b) * 2,
-    verified: true,
   }),
   def({
     id: "battery",
@@ -107,7 +101,6 @@ export const PARAMS: readonly ParamDef[] = [
     registers: [0x0c],
     decode: (b) => u8(b) * 0.08,
     digits: 2,
-    verified: true,
   }),
   def({
     id: "tps",
@@ -118,7 +111,6 @@ export const PARAMS: readonly ParamDef[] = [
     registers: [0x0d],
     decode: (b) => u8(b) * 0.02,
     digits: 2,
-    verified: true,
   }),
   def({
     id: "fuelTemp",
@@ -157,7 +149,6 @@ export const PARAMS: readonly ParamDef[] = [
     registers: [0x14, 0x15],
     decode: (b) => u16(b) / 100,
     digits: 2,
-    verified: true,
   }),
   def({
     id: "injRh",
@@ -177,7 +168,6 @@ export const PARAMS: readonly ParamDef[] = [
     group: "ignition",
     registers: [0x16],
     decode: (b) => 110 - u8(b),
-    verified: true,
   }),
   def({
     id: "aac",
@@ -188,7 +178,6 @@ export const PARAMS: readonly ParamDef[] = [
     registers: [0x17],
     decode: (b) => u8(b) / 2,
     digits: 1,
-    verified: true,
   }),
   def({
     id: "afAlphaLh",
@@ -198,7 +187,6 @@ export const PARAMS: readonly ParamDef[] = [
     group: "air-fuel",
     registers: [0x1a],
     decode: u8,
-    verified: true,
   }),
   def({
     id: "afAlphaRh",

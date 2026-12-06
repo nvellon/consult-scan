@@ -10,11 +10,10 @@ A fresh local build defaults to Pathfinder. A fresh public demo build defaults t
 ## Vehicle profiles
 
 - **Pathfinder R50:** Reads the engine ECU identification, probes for supported registers, and streams live
-  engine data. The dashboard shows decoded readings alongside their raw hex bytes and marks interpretations
-  as provisional. Supported registers without a decoder are shown as raw bytes. A connection was verified
+  engine data. The dashboard shows decoded readings with raw hex bytes available in tooltips. Supported registers without a decoder are shown as raw bytes. A connection was verified
   on ECU `23710-1W110` (ROM `0084`) using Chrome on macOS and a direct FTDI connection.
   See the [Pathfinder vehicle context](CONTEXT.md) for captures and decoding notes.
-- **Maxima A32:** Shows live data with raw hex and trends, VQ30DE reference checks, diagnostic hints, and
+- **Maxima A32:** Shows live data with raw-byte tooltips and trends, VQ30DE reference checks, diagnostic hints, and
   fuel consumption estimates with fill-up calibration. It can discover supported A/T and climate units,
   read fault codes, and clear them with confirmation where supported. This profile was tested on ECU
   `23710-44U01` and includes a built-in simulator.

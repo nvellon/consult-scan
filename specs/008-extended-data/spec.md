@@ -14,8 +14,8 @@ Unknown/undocumented registers may also exist on this ECU. Goal: read **everythi
 ### Full known register map (XD-1xx)
 | ID | Requirement | Acceptance criterion |
 |---|---|---|
-| XD-101 | Add every register from the PLMS generic table not yet mapped (below). Scalings not given by PLMS are tentative and flagged `unverified`. | All addresses below present in `PARAMS`. |
-| XD-102 | Every value row MUST also show the raw byte(s) in hex, so tentative scalings can be checked against the FSM later. | Raw column / tooltip in LiveTable. |
+| XD-101 | Add every register from the PLMS generic table not yet mapped (below). Scalings not given by PLMS are tentative and recorded as unverified in development notes. | All addresses below present in `PARAMS`. |
+| XD-102 | Every value row with captured bytes MUST provide them in hex in a value tooltip, so tentative scalings can be checked against the FSM later. | Hovering over a reading with captured bytes reveals its hex bytes. |
 
 | Reg | Name (FSM) | Decode (tentative unless PLMS gives it) |
 |---|---|---|
@@ -43,7 +43,7 @@ Unknown/undocumented registers may also exist on this ECU. Goal: read **everythi
 ### Digital bit labels (XD-2xx) — PLMS table, column positions read from the PDF layout
 | ID | Requirement | Acceptance criterion |
 |---|---|---|
-| XD-201 | Show labelled lamps for the bits below; unlabelled bits still shown as `bit N`. Labels marked unverified until checked on the car. | BitsPanel shows names. |
+| XD-201 | Show labelled lamps for the bits below; unlabelled bits still shown as `bit N`. Record label verification in development notes until checked on the car. | BitsPanel shows names. |
 
 | Reg | Bit | Label |
 |---|---|---|

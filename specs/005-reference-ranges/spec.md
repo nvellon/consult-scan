@@ -1,6 +1,6 @@
 # 005 — Reference ranges & checks
 
-- **Status:** implemented — **all ranges `verified: false`** until checked against the FSM and the car
+- **Status:** implemented — applicability to the target ECU remains under review
 - **Prefix:** RR
 - **Related:** 004
 
@@ -19,9 +19,9 @@ FSM section EC lists "CONSULT reference values in data monitor mode". They depen
 ### Range table (RR-2xx)
 | ID | Requirement | Acceptance criterion |
 |---|---|---|
-| RR-201 | Each rule: param, conditions (empty = always), min/max, FSM-worded note, `verified` flag. | `VQ30DE_RULES`. |
-| RR-202 | Initial VQ30DE table (below) MUST be shipped and marked unverified. | — |
-| RR-203 | Rules MUST match the closest available FSM: 1998 US Maxima EC-90/91 "CONSULT Reference Value in Data Monitor Mode" (http://pdf.textfiles.com/manuals/AUTOMOBILE/NISSAN/maxima/1998/EC.pdf), checked page by page on 2026-10-13. Notes say "FSM" only for values from that table; others say "heuristic". All stay `verified: false` — the car is European and no EU EC section was found. | Table below. |
+| RR-201 | Each rule: param, conditions (empty = always), min/max, and a source or applicability note. | `VQ30DE_RULES`. |
+| RR-202 | Initial VQ30DE table (below) MUST be shipped. Track applicability in this specification. | — |
+| RR-203 | Rules MUST match the closest available FSM: 1998 US Maxima EC-90/91 "CONSULT Reference Value in Data Monitor Mode" (http://pdf.textfiles.com/manuals/AUTOMOBILE/NISSAN/maxima/1998/EC.pdf), checked page by page on 2026-10-13. Notes say "FSM" only for values from that table; others say "heuristic". Applicability remains open because the car is European and no EU EC section was found. | Table below. |
 
 | Param | Condition | Range | Note / source |
 |---|---|---|---|
@@ -45,8 +45,8 @@ FSM section EC lists "CONSULT reference values in data monitor mode". They depen
 
 | ID | Requirement | Acceptance criterion |
 |---|---|---|
-| RR-204 | Pathfinder engine readings MUST use the 1996 VG33E references below in the existing Expected column and trend bands. Mark applicability provisional in the rule notes until verified on the truck. | A matching warm-idle RPM row shows 700–800 rpm and its graph has a band. |
-| RR-205 | A range MUST apply only while its inspection conditions are detected. Key-on checks require zero RPM and speed. Warm checks require over 70°C, zero speed, P/N asserted, and A/C and steering-load inputs inactive. The closed-throttle input also gates the idle and key-on TPS checks. Blank the Expected cell and band immediately when the rule no longer applies. | No warm-idle bands while driving, cold, in gear, or with A/C requested. |
+| RR-204 | Pathfinder engine readings MUST use the 1996 VG33E references below in the existing Expected column and trend bands. Record validation evidence and open checks in development notes. | A matching warm-idle RPM row shows 700–800 rpm and its graph has a band. |
+| RR-205 | A range MUST apply only while its inspection conditions are detected. Key-on checks require zero RPM and speed. Warm checks require over 70°C, zero speed, P/N asserted, and A/C and steering-load inputs inactive. The closed-throttle input also gates the idle and key-on TPS checks. Clear the Expected cell and chart band immediately when the rule no longer applies in live data or replay. | No warm-idle bands while driving, cold, in gear, or with A/C requested. |
 
 | Parameter | Key on, engine off | Warm idle | Warm at 2,000 rpm |
 |---|---|---|---|
@@ -82,7 +82,7 @@ The manual's warm no-load checks specify Neutral. The provisional 0x13 P/N bit a
 
 ## Open questions
 - [ ] Verify the VG33E bands and their switch gating on the truck in Neutral with A/C off.
-- [ ] Transcribe the actual FSM EC table for the user's market/year → market is **European** (Maxima QX A32, 1998; user, 2026-10-13); source the EU EC section, then set `verified: true` per rule.
+- [ ] Transcribe the actual FSM EC table for the user's market/year → market is **European** (Maxima QX A32, 1998; user, 2026-10-13); source the EU EC section and record any corrected ranges here.
 - [ ] M/T or A/T? Narrows the idle-speed rule.
 - [ ] Is "cycles" (our interpretation) or "transitions" what the FSM means by "changes more than 5 times"?
 

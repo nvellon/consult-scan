@@ -13,7 +13,7 @@ import type { CsvRecording } from "@/logging/csv";
 import { downloadText, readCsv, timestampForFile, toCsv } from "@/logging/csv";
 import type { FaultCodeReading } from "@/protocol/fault-codes";
 import type { SessionState } from "@/protocol/session";
-import { ConsultSession } from "@/protocol/session";
+import { ConsultSession, HISTORY_LIMIT, PATHFINDER_PARAMS } from "@/protocol/session";
 import type { UnitId } from "@/protocol/units";
 import { UNITS } from "@/protocol/units";
 import { SimulatorTransport } from "@/transport/simulator";
@@ -45,6 +45,7 @@ import {
   UI_REFRESH_MS,
   VEHICLE_PROFILE_KEY,
 } from "./constants";
+import { prepareReplay, replayReferences, replaySampleIndex } from "./replay";
 import { loadJson, restoreDeepScan, saveJson } from "./storage";
 
 const cx = createCx(styles);
@@ -84,6 +85,7 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
   const recordingRef = useRef<Sample[] | null>(null);
   const csvInput = useRef<HTMLInputElement>(null);
   const [replay, setReplay] = useState<{ filename: string; recording: CsvRecording } | null>(null);
+  const [replayPosition, setReplayPosition] = useState(0);
   const [loadingCsv, setLoadingCsv] = useState(false);
   const [csvError, setCsvError] = useState("");
   const traffic = useRef<string[]>([]);
@@ -185,6 +187,7 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
     setLoadingCsv(true);
     setCsvError("");
     try {
+      setReplayPosition(0);
       setReplay({ filename: file.name, recording: readCsv(await file.text()) });
     } catch (error) {
       setCsvError(describeError(error));
@@ -277,6 +280,32 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
       ? diagnose({ samples: session.history, latest: values, codes, fuel: fuelSettings }, profile)
       : null;
   const sim = session?.transport instanceof SimulatorTransport ? session.transport.ecu : null;
+  const replayData = useMemo(
+    () => (replay ? prepareReplay(replay.recording, pathfinder ? PATHFINDER_PARAMS : UNITS.engine.params) : null),
+    [pathfinder, replay],
+  );
+  const replayIndex = replayData ? replaySampleIndex(replayData.samples, replayPosition) : 0;
+  const replaySample = replayData?.samples[replayIndex];
+  const replayHistory = useMemo(
+    () =>
+      replayData?.samples
+        .slice(Math.max(0, replayIndex + 1 - HISTORY_LIMIT), replayIndex + 1)
+        .filter((sample) => sample.t >= (replaySample?.t ?? 0) - TREND_WINDOW_MS) ?? [],
+    [replayData, replayIndex, replaySample],
+  );
+  const replayChecks = useMemo(
+    () => replayReferences(replayData, replayHistory, pathfinder, replaySample?.analysisSample.values),
+    [replayData, replayHistory, pathfinder, replaySample],
+  );
+
+  const replayDiagnosis = useMemo(() => {
+    if (!replayData?.hasEngineData || !replaySample) return null;
+    const samples = replayData.samples
+      .slice(Math.max(0, replayIndex + 1 - HISTORY_LIMIT), replayIndex + 1)
+      .map((sample) => sample.analysisSample);
+    return diagnose({ samples, latest: replaySample.analysisSample.values, codes: null, fuel: fuelSettings }, profile);
+  }, [replayData, replaySample, replayIndex, fuelSettings, profile]);
+  const displayedDiagnosis = replay ? replayDiagnosis : diagnosis;
 
   return (
     <div className={cx("app")}>
@@ -316,6 +345,7 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
           ) : (
             <button
               className={cx("primary")}
+              title={replay ? "Disabled during CSV replay" : undefined}
               onClick={() => void connect()}
               disabled={
                 requesting ||
@@ -333,7 +363,7 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
       {!WebSerialTransport.isSupported() && <div className={cx("notice")}>{m.noWebSerial}</div>}
 
       <div className={cx("status")}>
-        <span className={cx(`state state-${state}`)}>{m.state[state]}</span>
+        <span className={cx(`state state-${state}`)}>{replay ? "CSV replay" : m.state[state]}</span>
         {session?.partNumber && <span>{m.ecu(session.partNumber)}</span>}
         {!pathfinder && connected && isEngine && <span className={cx("cond")}>{m.condition[condition]}</span>}
         {!pathfinder && connected && isEngine && (
@@ -361,12 +391,30 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
         </nav>
       )}
 
-      {diagnosis && <DiagnosisPanel diagnosis={diagnosis} />}
+      {displayedDiagnosis && <DiagnosisPanel diagnosis={displayedDiagnosis} />}
 
       <main className={cx("grid")}>
         <div className={cx("col-main")}>
-          {replay ? (
-            <CsvReplayPanel filename={replay.filename} recording={replay.recording} onClose={() => setReplay(null)} />
+          {replay && replayData && replaySample ? (
+            <>
+              <CsvReplayPanel
+                filename={replay.filename}
+                duration={replayData.samples.at(-1)?.t ?? 0}
+                position={replayPosition}
+                setPosition={setReplayPosition}
+                onClose={() => setReplay(null)}
+              />
+              <LiveTable
+                params={replayData.params}
+                values={replaySample.values}
+                raw={replaySample.raw}
+                evaluations={replayChecks.evaluations}
+                condition={replayChecks.condition}
+                history={replayHistory}
+                rules={replayChecks.rules}
+                recordedValues={replaySample.recordedValues}
+              />
+            </>
           ) : session && session.params.length > 0 ? (
             <LiveTable
               params={session.params}
@@ -419,11 +467,18 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
               onMessage={setMessage}
             />
           )}
-          {(!pathfinder || (session && connected && isEngine)) && (
+          {replay && (
+            <section className={cx("card")}>
+              <h2>Disabled during CSV replay</h2>
+              <p>ECU connection, control-unit scans, fault codes, live fuel and trip tracking, and logging.</p>
+              <p>Labels and expected ranges use the selected vehicle profile.</p>
+            </section>
+          )}
+          {(replay || !pathfinder || (session && connected && isEngine)) && (
             <FaultCodesPanel
               title={session && !isEngine ? m.faultCodesOf(m.units[session.unit]) : m.faultCodes}
               canClear={!pathfinder && (!session || UNITS[session.unit].canClearCodes)}
-              codes={codes}
+              codes={replay ? null : codes}
               disabled={!connected || state === "busy"}
               onRead={async () => {
                 if (pathfinder) {
@@ -447,6 +502,7 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
             />
           )}
           {session && <BitsPanel params={session.params} values={values} />}
+          {replayData && replaySample && <BitsPanel params={replayData.params} values={replaySample.values} replay />}
           <section className={cx("card")}>
             <h2>{m.logging}</h2>
             {csvError && <p role="alert">{csvError}</p>}
@@ -485,7 +541,7 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
                     "text/plain",
                   )
                 }
-                disabled={traffic.current.length === 0}
+                disabled={!!replay || traffic.current.length === 0}
                 title={m.saveTrafficTitle}
               >
                 {m.saveTraffic}

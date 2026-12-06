@@ -11,6 +11,7 @@ export interface LiveTableProps {
   evaluations: Partial<Record<ParamId, Evaluation>>;
   condition: Condition;
   history: readonly Sample[];
+  recordedValues?: Partial<Record<ParamId, string>>;
   /** RC-105: reference rules for this ECU (suspect params removed). */
   rules?: readonly ReferenceRule[];
   /** RC-104 */

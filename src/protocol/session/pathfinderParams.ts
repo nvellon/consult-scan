@@ -15,7 +15,6 @@ export const PATHFINDER_PARAMS: readonly ParamDef[] = [
   // The shared CONSULT-I decoders are provisional for the VG33E ECU.
   ...PARAMS.map((param) => ({
     ...param,
-    verified: false,
     ...(param.id === "bits13" ? { bitLabels: PATHFINDER_INPUT_LABELS } : {}),
     ...(param.id === "rpm" ? { label: "Engine speed", fsmName: "CMPS·RPM (POS)" } : {}),
     ...(param.id === "egt" ? { label: "EGR temperature sensor voltage" } : {}),

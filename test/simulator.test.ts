@@ -79,6 +79,33 @@ describe("LD-102: paging over the 20-register limit", () => {
 });
 
 describe("Session: connect + detect + stream pages", () => {
+  it("CP-502: keeps the Maxima fallback channels in stream order when no probes succeed", async () => {
+    transport = new SimulatorTransport({ frameIntervalMs: 2 });
+    const session = new ConsultSession(transport);
+    vi.spyOn(session.client, "probeRegister").mockResolvedValue(false);
+    await session.connect();
+    try {
+      expect(session.params.map((p) => p.id)).toEqual([
+        "rpm",
+        "rpmRef",
+        "mafLh",
+        "coolant",
+        "o2Lh",
+        "speed",
+        "battery",
+        "tps",
+        "injLh",
+        "timing",
+        "aac",
+        "afAlphaLh",
+      ]);
+      await session.startStreaming();
+      await vi.waitFor(() => expect(session.latest.rpm).toBeGreaterThan(0));
+    } finally {
+      await session.disconnect();
+    }
+  });
+
   it("detects the simulated register set and streams every supported param", async () => {
     transport = new SimulatorTransport({ frameIntervalMs: 2 });
     const seen = new Set<string>();
