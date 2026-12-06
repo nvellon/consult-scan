@@ -5,8 +5,21 @@
 import type { Sample } from "@/analysis/evaluate";
 import type { ParamDef } from "@/protocol/registers";
 
+const CSV_COLUMN_NAMES: Readonly<Partial<Record<string, string>>> = {
+  mafLh: "mafVoltage",
+  mafRh: "mafVoltageB2",
+  o2Lh: "frontO2B1",
+  o2Rh: "frontO2B2",
+  injLh: "injPulseB1",
+  injRh: "injPulseB2",
+  afAlphaLh: "afAlphaB1",
+  afAlphaRh: "afAlphaB2",
+  afLearnLh: "afLearnB1",
+  afLearnRh: "afLearnB2",
+};
+
 export function toCsv(params: readonly ParamDef[], samples: readonly Sample[]): string {
-  const header = ["time_s", ...params.map((p) => `${p.id} [${p.unit}]`)];
+  const header = ["time_s", ...params.map((p) => `${CSV_COLUMN_NAMES[p.id] ?? p.id} [${p.unit}]`)];
   const t0 = samples[0]?.t ?? 0;
   const rows = samples.map((s) => [
     ((s.t - t0) / 1000).toFixed(3),
