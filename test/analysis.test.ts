@@ -65,6 +65,17 @@ describe("RR-402: mixture trend", () => {
 });
 
 describe("LOG-1xx: CSV", () => {
+  it("exports bank headers with the corresponding values from each legacy ID", () => {
+    const csv = toCsv(
+      [param("mafLh"), param("o2Lh"), param("o2Rh"), param("afAlphaLh"), param("afAlphaRh")],
+      [{ t: 0, values: { mafLh: 1.44, o2Lh: 0.07, o2Rh: 0.82, afAlphaLh: 97, afAlphaRh: 100 } }],
+    );
+
+    expect(csv).toBe(
+      "time_s,mafVoltage [V],frontO2B1 [V],frontO2B2 [V],afAlphaB1 [%],afAlphaB2 [%]\n0.000,1.44,0.07,0.82,97,100\n",
+    );
+  });
+
   it("writes a header with units and relative time", () => {
     const csv = toCsv(
       [param("rpm"), param("coolant")],
