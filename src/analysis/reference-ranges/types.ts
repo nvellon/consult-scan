@@ -14,5 +14,4 @@ export interface ReferenceRule {
   range: Range;
   /** Text shown next to the value, e.g. FSM wording. */
   note: string;
-  verified: boolean;
 }

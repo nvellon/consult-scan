@@ -33,7 +33,9 @@ describe("LD-2xx: render smoke tests", () => {
     expect(timingRow?.[1]).toBe("bad");
     expect(html).toContain("15° BTDC at idle");
     expect(html).toContain("0x08");
-    expect(html).toContain("69"); // XD-102 raw byte
+    expect(html).toContain('title="Raw bytes from the ECU: 69"'); // XD-102 raw byte tooltip
+    expect(html).not.toContain(">69<");
+    expect(html).not.toContain(">unverified<"); // LD-204 keeps verification status out of the readings table.
     expect(html).toContain("Power steering switch"); // XD-201 bit label (bit 3 set)
   });
 

@@ -4,7 +4,7 @@ import type { ParamId, ParamValues } from "@/protocol/registers";
 import type { ReferenceRule } from "./types";
 
 function rule(param: ParamId, when: Condition, min: number, max: number, note: string): ReferenceRule {
-  return { param, when: [when], range: { min, max }, note: `Provisional VG33E reference. ${note}`, verified: false };
+  return { param, when: [when], range: { min, max }, note };
 }
 
 // RR-204: 1996 Pathfinder VG33E FSM EC-27 and EC-79/80. See spec 005 for the source.

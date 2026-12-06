@@ -19,7 +19,7 @@ This checklist applies to the Maxima A32 profile. Record which ECU and vehicle p
 2. Update `SIM_SUPPORTED_REGISTERS` and the spec's open questions with the real supported-register set.
 3. Copy a trimmed log to `test/fixtures/a32-vq30de-<date>.txt` and add a replay test (CP traceability).
 4. From the CSV: compare warm-idle / 2000 rpm values against `src/analysis/reference-ranges/`. A value off on a healthy-running car more likely means a wrong scaling (fix `src/protocol/registers/`) than a fault — reason about which.
-5. Flip `verified: true` only for registers / ranges the data actually confirmed, and record the evidence in the spec.
+5. Record confirmed register meanings, scales, and ranges in the relevant spec with the supporting capture.
 6. Ask the user before moving any spec to `verified-on-car`.
 
 ## Safety

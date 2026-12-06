@@ -12,7 +12,7 @@ import type { LiveTableProps } from "./types";
 
 const cx = createCx(styles);
 
-/** LD-201..204, XD-102, RC-103..104: grouped live values with raw bytes, expected range and trend. */
+/** LD-201..204, XD-102, RC-103..104: grouped live values with a raw-byte tooltip, expected range and trend. */
 export function LiveTable({
   params,
   values,
@@ -22,6 +22,7 @@ export function LiveTable({
   history,
   rules = VQ30DE_RULES,
   suspect,
+  recordedValues,
 }: LiveTableProps) {
   const note = (r: ReferenceRule) => r.note;
   const range = (r: ReferenceRule) =>
@@ -48,6 +49,7 @@ export function LiveTable({
               <tbody>
                 {rows.map((p) => {
                   const v = values[p.id];
+                  const rawHex = formatRaw(raw[p.id]);
                   const ev = evaluations[p.id];
                   const rule = rulesFor(p.id, condition, rules).at(-1);
                   const sus = suspect?.get(p.id);
@@ -63,29 +65,25 @@ export function LiveTable({
                       <td>
                         <div className={cx("pname")}>{p.label}</div>
                         <div className={cx("fsm")}>
-                          {p.fsmName} · {m.reg}{" "}
-                          {p.registers.map((r) => `0x${r.toString(16).padStart(2, "0").toUpperCase()}`).join("/")}
-                          {sus ? (
+                          {p.registers.length > 0 && (
+                            <>
+                              {p.fsmName} · {m.reg}{" "}
+                              {p.registers.map((r) => `0x${r.toString(16).padStart(2, "0").toUpperCase()}`).join("/")}
+                            </>
+                          )}
+                          {sus && (
                             <span className={cx("tag tag-suspect")} title={`${m.suspectTitle} ${sus.reason}`}>
                               {m.suspect}
                             </span>
-                          ) : (
-                            !p.verified &&
-                            p.unit !== "raw" && (
-                              <span className={cx("tag")} title={m.unverifiedTitle}>
-                                {m.unverified}
-                              </span>
-                            )
                           )}
                         </div>
                       </td>
                       <td className={cx("num")}>
                         <span className={cx("dot")} aria-label={ev?.status} />
-                        <span className={cx("val")}>{formatValue(p, v)}</span>
+                        <span className={cx("val")} title={rawHex ? `${m.rawTitle}: ${rawHex}` : undefined}>
+                          {(numeric && recordedValues?.[p.id]) || formatValue(p, v)}
+                        </span>
                         {v !== undefined && <span className={cx("unit")}>{unitLabel(p.unit)}</span>}
-                        <div className={cx("raw")} title={m.rawTitle}>
-                          {formatRaw(raw[p.id])}
-                        </div>
                       </td>
                       <td className={cx("expected")}>
                         {ev && ev.status !== "na" ? (

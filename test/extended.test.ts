@@ -72,26 +72,22 @@ it("streams provisional Pathfinder readings alongside raw bytes", async () => {
     expect(session.params.filter((param) => param.id === "reg_45")).toHaveLength(1);
     expect(session.params.find((param) => param.id === "rpm")).toMatchObject({
       label: "Engine speed",
-      verified: false,
     });
     expect(session.params.find((param) => param.id === "rpmRef")).toMatchObject({
       unit: "rpm",
       registers: [0x02, 0x03],
-      verified: false,
     });
     expect(session.params.find((param) => param.id === "o2Lh")?.unit).toBe("V");
     expect(session.params.find((param) => param.id === "bits13")).toMatchObject({
       kind: "bits",
       registers: [0x13],
-      verified: false,
     });
     expect(session.params.find((param) => param.id === "mafPct")).toMatchObject({
       unit: "%",
       registers: [0x38],
-      verified: false,
     });
     const timing = session.params.find((param) => param.id === "timing")!;
-    expect(timing).toMatchObject({ unit: "° BTDC", registers: [0x16], verified: false });
+    expect(timing).toMatchObject({ unit: "° BTDC", registers: [0x16] });
     expect(timing.decode([0x3b])).toBe(11);
     expect(timing.decode([0x1d])).toBe(41);
     expect(timing.decode([0x00])).toBe(70);

@@ -8,7 +8,15 @@ import styles from "./BitsPanel.module.css";
 const cx = createCx(styles);
 
 /** LD-205, XD-201: bit registers as labelled lamps. */
-export function BitsPanel({ params, values }: { params: readonly ParamDef[]; values: ParamValues }) {
+export function BitsPanel({
+  params,
+  values,
+  replay,
+}: {
+  params: readonly ParamDef[];
+  values: ParamValues;
+  replay?: boolean;
+}) {
   const rows = params.filter((p) => p.kind === "bits");
   if (!rows.length) return null;
 
@@ -43,21 +51,25 @@ export function BitsPanel({ params, values }: { params: readonly ParamDef[]; val
                     <span>{param.label}</span>
                     <code>{formatValue(param, value)}</code>
                   </div>
-                  <div className={cx("bits-grid")}>
-                    {bits.map((bit) => {
-                      const on = value !== undefined && ((value >> bit) & 1) === 1;
-                      return (
-                        <span
-                          key={bit}
-                          className={cx(`bit ${on ? "on" : ""} ${identified ? "" : "unlabelled"}`)}
-                          title={m.bit(bit)}
-                        >
-                          <span className={cx("lamp")} />
-                          {param.bitLabels?.[bit] || m.bit(bit)}
-                        </span>
-                      );
-                    })}
-                  </div>
+                  {replay && value === undefined ? (
+                    <p>Switch byte missing from this sample</p>
+                  ) : (
+                    <div className={cx("bits-grid")}>
+                      {bits.map((bit) => {
+                        const on = value !== undefined && ((value >> bit) & 1) === 1;
+                        return (
+                          <span
+                            key={bit}
+                            className={cx(`bit ${on ? "on" : ""} ${identified ? "" : "unlabelled"}`)}
+                            title={m.bit(bit)}
+                          >
+                            <span className={cx("lamp")} />
+                            {param.bitLabels?.[bit] || m.bit(bit)}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               );
             })}

@@ -18,8 +18,12 @@ const CSV_COLUMN_NAMES: Readonly<Partial<Record<string, string>>> = {
   afLearnRh: "afLearnB2",
 };
 
+export function csvColumnName(id: string): string {
+  return CSV_COLUMN_NAMES[id] ?? id;
+}
+
 export function toCsv(params: readonly ParamDef[], samples: readonly Sample[]): string {
-  const header = ["time_s", ...params.map((p) => `${CSV_COLUMN_NAMES[p.id] ?? p.id} [${p.unit}]`)];
+  const header = ["time_s", ...params.map((p) => `${csvColumnName(p.id)} [${p.unit}]`)];
   const t0 = samples[0]?.t ?? 0;
   const rows = samples.map((s) => [
     ((s.t - t0) / 1000).toFixed(3),

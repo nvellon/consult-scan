@@ -64,8 +64,6 @@ export interface Messages {
   colValue: string;
   colExpected: string;
   colTrend: string;
-  unverified: string;
-  unverifiedTitle: string;
   /** RC-104, RC-301 */
   suspect: string;
   suspectTitle: string;

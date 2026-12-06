@@ -26,10 +26,9 @@ export interface ParamDef {
   bitLabels?: readonly (string | null)[];
   /** kind "enum": raw value -> label. */
   enumLabels?: Readonly<Record<number, string>>;
-  verified: boolean;
 }
 
 export type ParamValues = Partial<Record<ParamId, number>>;
 export type RawValues = Partial<Record<ParamId, readonly number[]>>;
 
-export type Def = Omit<ParamDef, "verified" | "digits"> & { verified?: boolean; digits?: number };
+export type Def = Omit<ParamDef, "digits"> & { digits?: number };

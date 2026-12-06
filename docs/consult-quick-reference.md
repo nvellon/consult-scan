@@ -33,7 +33,7 @@ To turn a real capture into a regression test, drop it in `test/fixtures/` and r
 
 ## When adding a register or range
 
-1. Add it to `PARAMS` in `src/protocol/registers/` (or a unit list in `src/protocol/units/`) with source + `verified: false`. Decoders must be linear — the simulator inverts them generically (`encodeParam`).
+1. Add it to `PARAMS` in `src/protocol/registers/` (or a unit list in `src/protocol/units/`) and record its source and validation evidence in the relevant spec. Decoders must be linear — the simulator inverts them generically (`encodeParam`).
 2. If the VQ30DE has it, add it to `SIM_SUPPORTED_REGISTERS` and give it a value in `src/simulator/engine-model/`.
 3. Reference ranges go in `src/analysis/reference-ranges/` with the FSM wording in `note`.
 4. Update the spec tables and tests.

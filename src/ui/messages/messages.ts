@@ -98,8 +98,6 @@ export const m: Messages = {
   colValue: "Value",
   colExpected: "Expected",
   colTrend: "Trend",
-  unverified: "unverified",
-  unverifiedTitle: "Scaling pending verification for this ECU",
   suspect: "suspect",
   suspectTitle:
     "Decoding contradicts real data from this ECU; value is not checked against ranges and not used in calculations.",
@@ -169,7 +167,7 @@ export const m: Messages = {
     deadTime: "Dead time at 14 V, ms",
     deadTimeSlope: "Dead time slope, ms/V",
     calibration: "Calibration factor",
-    settingsNote: "The 240 cc/min default is an unverified estimate. Two or three fill-up calibrations correct it.",
+    settingsNote: "The 240 cc/min default is an estimate. Two or three fill-up calibrations correct it.",
   },
   dx: {
     title: "Possible problems",

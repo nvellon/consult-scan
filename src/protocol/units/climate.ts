@@ -12,7 +12,6 @@ export const cl = (id: string, label: string, fsmName: string, reg: number, unit
   // PLMS says "WORD VAL/16"; how a word maps onto one register address is unknown, so show the raw byte.
   decode: u8,
   digits: 0,
-  verified: false,
 });
 
 /** CU-301: auto climate control (tentative; raw values until checked on the car). */
