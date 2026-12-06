@@ -1,4 +1,4 @@
-# 005 — Reference ranges & checks (VQ30DE)
+# 005 — Reference ranges & checks
 
 - **Status:** implemented — **all ranges `verified: false`** until checked against the FSM and the car
 - **Prefix:** RR
@@ -41,6 +41,27 @@ FSM section EC lists "CONSULT reference values in data monitor mode". They depen
 | Self-learn | always | 80–120 % | heuristic |
 | O2 sensors | always | 0–1.1 V | sensor range |
 
+### Pathfinder VG33E (RR-204/205)
+
+| ID | Requirement | Acceptance criterion |
+|---|---|---|
+| RR-204 | Pathfinder engine readings MUST use the 1996 VG33E references below in the existing Expected column and trend bands. Mark applicability provisional in the rule notes until verified on the truck. | A matching warm-idle RPM row shows 700–800 rpm and its graph has a band. |
+| RR-205 | A range MUST apply only while its inspection conditions are detected. Key-on checks require zero RPM and speed. Warm checks require over 70°C, zero speed, P/N asserted, and A/C and steering-load inputs inactive. The closed-throttle input also gates the idle and key-on TPS checks. Blank the Expected cell and band immediately when the rule no longer applies. | No warm-idle bands while driving, cold, in gear, or with A/C requested. |
+
+| Parameter | Key on, engine off | Warm idle | Warm at 2,000 rpm |
+|---|---|---|---|
+| Battery voltage | 11–14 V | — | — |
+| TPS voltage (closed) | 0.35–0.65 V | — | — |
+| RPM | — | 700–800 rpm | — |
+| MAF voltage | — | 1.0–1.7 V | 1.5–2.1 V |
+| Injector pulse (both banks) | — | 2.4–3.2 ms | 1.9–2.8 ms |
+| IACV-AAC | — | 10–20% | — |
+| A/F alpha (both banks) | — | — | 54–155% |
+
+Sources are the 1996 Pathfinder engine control manual [EC-27](https://jdmfsm.info/Auto/Japan/Nissan/Pathfinder/R50%20Pathfinder%20%281996-2004%29/1996%20Pathfinder%20R50%20Service%20Manual/ec.pdf#page=27), [EC-79](https://jdmfsm.info/Auto/Japan/Nissan/Pathfinder/R50%20Pathfinder%20%281996-2004%29/1996%20Pathfinder%20R50%20Service%20Manual/ec.pdf#page=79), and [EC-80](https://jdmfsm.info/Auto/Japan/Nissan/Pathfinder/R50%20Pathfinder%20%281996-2004%29/1996%20Pathfinder%20R50%20Service%20Manual/ec.pdf#page=80).
+
+The manual's warm no-load checks specify Neutral. The provisional 0x13 P/N bit also accepts Park and cannot distinguish the two. Closed throttle and P/N are consistent with the observed key-on byte. The steering and A/C bit assignments are pending vehicle verification. See [Pathfinder capture notes](../../CONTEXT.md#key-on-snapshot). Oxygen sensor criteria describe switching behavior. The timing and calculated-load decoders are provisional, so those readings have no Pathfinder range.
+
 ### Evaluation (RR-3xx)
 | ID | Requirement | Acceptance criterion |
 |---|---|---|
@@ -60,6 +81,7 @@ FSM section EC lists "CONSULT reference values in data monitor mode". They depen
 | RR-402 | A/F alpha >115 % with self-learn >110 % → "running lean" finding; <85 % with <90 % → "running rich". | Lean test. |
 
 ## Open questions
+- [ ] Verify the VG33E bands and their switch gating on the truck in Neutral with A/C off.
 - [ ] Transcribe the actual FSM EC table for the user's market/year → market is **European** (Maxima QX A32, 1998; user, 2026-10-13); source the EU EC section, then set `verified: true` per rule.
 - [ ] M/T or A/T? Narrows the idle-speed rule.
 - [ ] Is "cycles" (our interpretation) or "transitions" what the FSM means by "changes more than 5 times"?
@@ -69,6 +91,7 @@ FSM section EC lists "CONSULT reference values in data monitor mode". They depen
 |---|---|---|
 | RR-1xx | `src/analysis/conditions/` | "RR-1xx: condition detection" |
 | RR-2xx | `src/analysis/reference-ranges/` | "RR-3xx" uses the table |
+| RR-204/205 | `src/analysis/reference-ranges/pathfinder.ts`, `src/ui/App/App.tsx` | `test/analysis.test.ts`, `test/ui.dom.test.tsx` |
 | RR-3xx | `src/analysis/evaluate/ › evaluateValue, rulesFor` | "RR-3xx: range evaluation" |
 | RR-102 | `src/analysis/conditions/ › detectCondition` | `test/statusStability.test.ts › "RR-102…"` |
 | RR-304, RR-305 | `src/analysis/evaluate/ › windowMean, StatusFilter`, `src/ui/App/` | `test/statusStability.test.ts › "RR-304…"`, `"RR-305…"` |

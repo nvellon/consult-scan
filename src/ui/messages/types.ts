@@ -116,6 +116,8 @@ export interface Messages {
   fuel: {
     title: string;
     calculated: string;
+    provisional: string;
+    provisionalSettingsNote: string;
     calculatedTitle: string;
     implausible: string;
     duration: (h: number, min: number) => string;

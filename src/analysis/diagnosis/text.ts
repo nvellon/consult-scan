@@ -27,6 +27,11 @@ const en: DxText = {
     "DX-216": "Sensor circuits",
     "DX-217": "Idle fuel consumption",
     "DX-218": "Stored fault codes",
+    "DX-219": "Key-on ECU voltage",
+    "DX-220": "Warm idle speed",
+    "DX-221": "Front O2 switching (bank 1)",
+    "DX-222": "Front O2 switching (bank 2)",
+    "DX-223": "Warm idle MAF voltage",
   },
   needs: {
     idle: "warm idle for 10 s",
@@ -40,6 +45,9 @@ const en: DxText = {
     battery: "battery voltage for 5 s",
     running: "engine running",
     codes: "fault codes read",
+    vg33eKeyOn: "key on, engine off for 3 s",
+    vg33eIdle: "warm idle in Neutral with A/C off for 3 s",
+    vg33eOxygen: "warm at 2,000 rpm in Neutral with A/C off for 10 s",
   },
   leak: {
     title: "Possible intake air (vacuum) leak",

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ParamValues } from "@/protocol";
 import { ConsultClient, ConsultSession, pageParams, param, PARAMS, paramsForRegisters } from "@/protocol";
@@ -51,6 +51,23 @@ describe("SIM-1xx: fake ECU speaks Consult-I", () => {
     expect(Object.keys(frames[0]!)).toEqual(["coolant", "battery", "rpm"]);
   });
 });
+
+it("FC-107: a silent Pathfinder code read resumes live streaming", async () => {
+  transport = new SimulatorTransport({ frameIntervalMs: 2 });
+  const timings = { initTimeoutMs: 100, initAttempts: 2, byteTimeoutMs: 50, frameTimeoutMs: 150, quietMs: 20 };
+  const session = new ConsultSession(transport, {}, timings, true);
+  await session.connect();
+  await session.startStreaming();
+  const write = transport.write.bind(transport);
+  vi.spyOn(transport, "write").mockImplementation(async (bytes) => {
+    if (bytes[0] !== 0xd1) await write(bytes);
+  });
+  await expect(session.readFaultCodes()).rejects.toThrow();
+  await expect(session.clearFaultCodes()).rejects.toThrow(/Maxima/);
+  const before = session.history.length;
+  await vi.waitFor(() => expect(session.history.length).toBeGreaterThan(before));
+  await session.disconnect();
+}, 8_000);
 
 describe("LD-102: paging over the 20-register limit", () => {
   it("never splits a multi-byte param and keeps each page ≤ 20 registers", () => {

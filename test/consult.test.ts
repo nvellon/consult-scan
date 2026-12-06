@@ -77,6 +77,13 @@ describe("CP-301: fault code parsing", () => {
       { name: expect.stringContaining("Closed loop") },
     ]);
   });
+  it("FC-107: preserves provisional Pathfinder code and time bytes", () => {
+    expect(parseFaultCodes(Uint8Array.of(0x34, 3), true)).toEqual([
+      { code: 34, name: "Provisional CONSULT decoding (raw 34 03)", startsSinceObserved: 3 },
+    ]);
+    expect(parseFaultCodes(Uint8Array.of(0x55, 0), true)).toEqual([]);
+    expect(() => parseFaultCodes(new Uint8Array(), true)).toThrow("Invalid fault code frame length");
+  });
   it("rejects odd-length frames", () => {
     expect(() => parseFaultCodes(Uint8Array.of(1))).toThrow();
   });

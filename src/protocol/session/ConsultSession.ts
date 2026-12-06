@@ -259,7 +259,7 @@ export class ConsultSession {
 
   readFaultCodes(): Promise<FaultCodeReading[]> {
     return this.withStreamPaused(async () => {
-      const codes = await this.client.readFaultCodes();
+      const codes = await this.client.readFaultCodes(this.pathfinder && this.unit === "engine");
       if (this.unit === "engine") return codes;
       // CU-103: the engine description table does not apply to other units.
       const unit = UNITS[this.unit];
@@ -272,8 +272,11 @@ export class ConsultSession {
   }
 
   clearFaultCodes(): Promise<void> {
-    if (!UNITS[this.unit].canClearCodes)
-      return Promise.reject(new ConsultError("Clearing codes is only enabled for the engine ECU", "clear-not-allowed"));
+    if (this.pathfinder || !UNITS[this.unit].canClearCodes) {
+      return Promise.reject(
+        new ConsultError("Clearing codes is only enabled for the Maxima engine ECU", "clear-not-allowed"),
+      );
+    }
     return this.withStreamPaused(() => this.client.clearFaultCodes());
   }
 

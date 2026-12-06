@@ -5,9 +5,8 @@
 - **Related:** 001 (registers 0x14/15, 0x22/23, 0x38, 0x0B, 0x0C), 004, 005
 
 ## Context
-Consult-I has no fuel-flow register. Fuel flow is **derived** from injector pulse width (primary) and
-cross-checked against mass air flow. Absolute accuracy depends on injector size and dead time, which are not in
-the FSM, so the user can calibrate against real fill-ups.
+Consult-I has no fuel-flow register. The app derives fuel flow from injector pulse width. Absolute accuracy depends
+on injector flow and dead time. The user can calibrate the estimate against real fill-ups.
 
 ## Requirements
 
@@ -24,22 +23,23 @@ the FSM, so the user can calibrate against real fill-ups.
 ### Trip (FU-2xx)
 | ID | Requirement | Acceptance criterion |
 |---|---|---|
-| FU-201 | Integrate litres (injector method) and kilometres (vehicle speed) over time for every streamed sample; gaps longer than 2 s are not integrated. | 1 h at 6 L/h and 60 km/h → 6 L, 60 km. |
+| FU-201 | Integrate litres (injector method) and kilometres (vehicle speed) over time for engine samples with RPM and injector pulse width. Gaps longer than 2 s are skipped. | 1 h at 6 L/h and 60 km/h → 6 L, 60 km. |
 | FU-202 | Show trip litres, km, average L/100 km, and duration. "Reset trip" clears them. | UI. |
-| FU-203 | The trip survives page reloads (persisted per browser). | Reload keeps totals. |
+| FU-203 | The trip survives page reloads (persisted per vehicle profile in the browser). | Reload keeps totals. |
 
 ### Calibration (FU-3xx)
 | ID | Requirement | Acceptance criterion |
 |---|---|---|
-| FU-301 | Settings editable in the UI: injector flow (cc/min), dead time at 14 V, dead-time slope, calibration factor. Persisted per browser. | — |
+| FU-301 | Settings editable in the UI: injector flow (cc/min), dead time at 14 V, dead-time slope, calibration factor. Persisted per vehicle profile in the browser. | — |
 | FU-302 | Fill-up calibration: after a fill-to-full, the user enters litres pumped; `factor_new = factor_old × pumped ÷ trip litres`. Trip then resets. Requires ≥ 5 L measured. | 10 L computed, 11 L pumped, factor 1.0 → 1.1. |
 | FU-303 | Defaults are marked unverified: injector flow 240 cc/min is an estimate for the A32 VQ30DE, not from the FSM. | Label in settings. |
+| FU-304 | The VG33E preset MUST use six cylinders and a provisional 246 cc/min at 3 bar based on the [Mace VG33E replacement injector](https://maceengineering.com.au/products/set-of-6-mace-fuel-injectors-to-suit-nissan-pathfinder-r50-vg33e-33l-v6). Use the FU-103 dead-time defaults as provisional assumptions. | Pathfinder starts at 246 cc/min and its settings and trip are independent of Maxima's existing saved data. |
 
 ### Display (FU-4xx)
 | ID | Requirement | Acceptance criterion |
 |---|---|---|
-| FU-401 | Engine tab shows a Fuel card: instant L/h, L/100 km (when moving), MAF cross-check, trip block, Calibrate, Reset, Settings. | UI test. |
-| FU-402 | Plausibility hint: warm idle outside 0.5–2.5 L/h shows "check injector settings". | — |
+| FU-401 | Both profiles show a Fuel card on the engine tab when RPM and at least one injector pulse width are available. Show instant L/h, L/100 km (when moving), trip block, Calibrate, Reset, and Settings. Mark Pathfinder estimates provisional. | UI test. |
+| FU-402 | A32 plausibility hint: warm idle outside 0.5–2.5 L/h shows "check injector settings". | — |
 
 ### Simulator (FU-5xx)
 | ID | Requirement | Acceptance criterion |
@@ -50,6 +50,7 @@ the FSM, so the user can calibrate against real fill-ups.
 Fuel columns in the CSV (backlog), tank-level-based consumption (fuel level sensor 0x2F is too coarse), cold-start enrichment modelling.
 
 ## Open questions
+- [ ] Verify flow and dead time for the installed Pathfinder injectors and compare the trip estimate against a fill-up.
 - [ ] Actual injector flow for the A32 VQ30DE (part number on injector, or calibrate by fill-ups).
 - [ ] Is Consult "INJ PULSE" total Ti (including battery-voltage correction Ts)? Assumed yes → dead time subtracted.
 - [ ] Does the ECU answer 0x38 (g/s)? → deep scan on the car.
@@ -60,5 +61,5 @@ Fuel columns in the CSV (backlog), tank-level-based consumption (fuel level sens
 | FU-1xx | `src/analysis/fuel/ › fuelRate` | `test/fuel.test.ts` |
 | FU-2xx | `src/analysis/fuel/ › FuelTrip`, `src/ui/components/FuelPanel/` | `test/fuel.test.ts` |
 | FU-3xx | `fuel.ts › calibrate`, `src/ui/components/FuelPanel/` | `test/fuel.test.ts` |
-| FU-4xx | `src/ui/components/FuelPanel/` | `test/fuel.test.ts` (render) |
+| FU-304, FU-401 | `src/ui/App/App.tsx`, `src/ui/components/FuelPanel/` | `test/ui.dom.test.tsx` |
 | FU-5xx | `src/simulator/engine-model/` | `test/fuel.test.ts` |
