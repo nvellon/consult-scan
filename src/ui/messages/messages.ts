@@ -68,7 +68,7 @@ export const m: Messages = {
   errors: {
     initFailed:
       "ECU did not answer the init sequence. Check ignition is ON, the cable is in the 14-pin Consult socket, and the right serial port is selected.",
-    unitInitFailed: (b) => `Control unit 0x${b} did not answer the init sequence.`,
+    unitInitFailed: "The control unit did not respond.",
     clearNotAllowed: "Clearing codes is only enabled for the Maxima engine ECU.",
     calibrateTooShort: (min, have) => `Need at least ${min} L on the trip to calibrate (have ${have} L).`,
     calibrateBadInput: "Enter the litres pumped at the fill-up.",
@@ -92,7 +92,7 @@ export const m: Messages = {
     switches: "States",
     transmission: "Transmission",
     climate: "Climate control",
-    undocumented: "Raw registers",
+    undocumented: "Unidentified readings",
   },
   colParameter: "Parameter",
   colValue: "Value",
@@ -101,8 +101,6 @@ export const m: Messages = {
   suspect: "suspect",
   suspectTitle:
     "Decoding contradicts real data from this ECU; value is not checked against ranges and not used in calculations.",
-  rawTitle: "Raw bytes from the ECU",
-  reg: "reg",
   on: "ON",
   off: "OFF",
   bitsTitle: "Switches & outputs",
@@ -124,11 +122,10 @@ export const m: Messages = {
   coverageSummary: (v, r, u, p, und) =>
     `${v} values from ${r} registers (${u}). ${p} known registers probed${und ? `, ${und} undocumented found` : ""}.`,
   scanUnits: "Scan control units",
-  controlUnitSelector: (selector) => `0x${selector.toString(16).toUpperCase().padStart(2, "0")}`,
-  unidentifiedControlUnits: (selectors) => `Unidentified control units: ${selectors}`,
+  unidentifiedControlUnits: (count) => `Unidentified control units: ${count}`,
   scanningUnits: "Scanning units…",
   scanUnitsTitle: "Check which control-unit addresses respond",
-  deepScan: "Deep scan 0x00–0xFF",
+  deepScan: "Deep scan",
   deepScanTitle: "Probe all 256 register addresses (read-only, ~30–60 s)",
   cancelDeepScan: "Cancel deep scan",
   logging: "Logging",

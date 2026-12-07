@@ -9,7 +9,7 @@ First real-car recordings (ECU **23710-44U01, ROM 048A**, 2026-10-13) show that 
 PLMS generic table (spec 008) do not decode to physically possible values on this ECU. The app currently paints
 them red against reference ranges, counts them in "Out of range", and uses one of them (MAF g/s) for a derived fuel
 figure — so the user sees false alarms that look like car faults. This spec marks those registers as **suspect** for
-this ECU, keeps their raw bytes available in tooltips for later decoding, and stops every check and derived value that depends on them.
+this ECU, keeps their raw bytes available in traffic logs for later decoding, and stops every check and derived value that depends on them.
 Where a source documents this car's register (PLMS list for the A32 VQ30DE) **and** the car data agrees, the decoder is
 corrected instead (RC-4xx). Registers with no documented meaning stay suspect.
 
@@ -36,7 +36,7 @@ possible real bank 2 fault or missing sensor, see open questions), `afAlphaRh`, 
 |---|---|---|
 | RC-101 | The app MUST keep a per-ECU list of **suspect** params: `{ partNumber prefix, param id, reason, evidence (file + date) }`. List for `23710-44U01`: `wastegate` (0x28), `o2HeaterB1`/`o2HeaterB2` (0x30/0x31). The other three rows of the evidence table are corrected by RC-401..403. | Lookup with `"23710-44U01 (ROM 048A)"` returns the 3 params; with `"23710-0A503 (ROM …)"` or the simulator's part number returns none. |
 | RC-102 | Matching MUST use the part number without the ROM suffix (`23710-44U01`), so other ROM revisions of the same ECU are covered. | `"23710-44U01 (ROM 0499)"` → same 3 params. |
-| RC-103 | A suspect param MUST still be streamed, shown in the live table with its raw hex bytes in a tooltip (XD-102), and exported to CSV unchanged. | Row present, raw bytes in tooltip, CSV column present. |
+| RC-103 | A suspect param MUST still be streamed, shown in the live table with its suspect label, and exported to CSV unchanged. | Row and CSV column remain present. Raw bytes are available via the traffic log (XD-102). |
 | RC-104 | A suspect param row MUST show a **"suspect"** tag, with the reason as tooltip, and its value MUST be rendered muted, never red/amber. | Given 23710-44U01 and `wastegate = 180` → row shows tag, no out-of-range colour. |
 | RC-105 | Reference-range rules (spec 005) MUST NOT be evaluated for suspect params: no range shown, not counted in the "Out of range" header counter. | Suspect params get status `na`. |
 | RC-106 | Diagnosis rules (spec 011) and derived values MUST NOT use suspect params. | None of `wastegate`, `o2HeaterB1/B2` is read by `src/analysis/diagnosis/` or `src/analysis/fuel/`. |

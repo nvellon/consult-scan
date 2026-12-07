@@ -15,7 +15,7 @@ leftover state from a previous session.
 |---|---|---|
 | CP-101 | MUST send `FF FF EF` and treat `10` as connected. | Replay of `test/fixtures/openconsult-log_01.txt` connects. |
 | CP-102 | MUST retry init (default 3 × 1.5 s) and then fail with an actionable message (ignition, socket, port). | Silent transport → `ConsultError` mentioning ignition. |
-| CP-103 | MUST verify the echo of each command: command bytes bit-inverted, data bytes unchanged. | `5A 00 5A 0C` → expects `A5 00 A5 0C`; `D1` → `2E`. |
+| CP-103 | MUST verify the echo of each command: command bytes bit-inverted, data bytes unchanged. A bounded number of late STOP acknowledgements may precede the echo. | `5A 00 5A 0C` accepts `CF A5 00 A5 0C`, but rejects `A5 CF A5 0C`; `D1` → `2E`. |
 | CP-104 | SHOULD send `30` and discard input before init, in case the ECU is still streaming. | Init after an aborted stream succeeds (simulator). |
 
 ### ECU identification (CP-2xx)

@@ -21,7 +21,6 @@ describe("LD-2xx: render smoke tests", () => {
         <LiveTable
           params={PARAMS}
           values={values}
-          raw={{ timing: [0x69] }}
           evaluations={evaluateAll(values, "warm-idle", VQ30DE_RULES)}
           condition="warm-idle"
           history={[]}
@@ -32,23 +31,23 @@ describe("LD-2xx: render smoke tests", () => {
     const timingRow = html.match(/<tr class="st-(\w+)"(?:(?!<\/tr>).)*Ignition timing/s);
     expect(timingRow?.[1]).toBe("bad");
     expect(html).toContain("15° BTDC at idle");
-    expect(html).toContain("0x08");
-    expect(html).toContain('title="Raw bytes from the ECU: 69"'); // XD-102 raw byte tooltip
+    expect(html).not.toContain("0x08");
+    expect(html).not.toContain("Raw bytes from the ECU");
     expect(html).not.toContain(">69<");
     expect(html).not.toContain(">unverified<"); // LD-204 keeps verification status out of the readings table.
     expect(html).toContain("Power steering switch"); // XD-201 bit label (bit 3 set)
   });
 
-  it("groups identified and unidentified switch bits with the raw input byte in both groups", () => {
+  it("shows named and unidentified switch states without register bytes", () => {
     const inputs = PARAMS.filter((param) => param.id === "bits13");
     const html = renderToStaticMarkup(<BitsPanel params={inputs} values={{ bits13: 0x85 }} />);
     const [identified, unidentified] = html.split("<h3>Unidentified</h3>");
     expect(identified).toContain("<h3>Identified</h3>");
-    expect(identified).toContain("0x85");
+    expect(identified).not.toContain("0x85");
     expect(identified).toContain("Closed throttle");
     expect(identified).not.toContain('title="bit 7"');
-    expect(unidentified).toContain("0x85");
-    expect(unidentified).toMatch(/class="[^"]*\bon\b[^"]*\bunlabelled\b[^"]*" title="bit 7"/);
+    expect(unidentified).not.toContain("0x85");
+    expect(unidentified).toContain("bit 7 · ON");
     expect(unidentified).not.toContain("Closed throttle");
   });
 
@@ -70,5 +69,8 @@ describe("LD-402: progress events and errors become UI text", () => {
     expect(describeProgress({ kind: "detect", unit: "at", i: 3, n: 15 })).toMatch(/Transmission.*3\/15/);
     expect(describeError(new ConsultError("x", "init-failed"))).toMatch(/ignition/i);
     expect(describeError(new Error("raw failure"))).toBe("raw failure");
+    expect(describeError("Unexpected echo: sent 5a 00, expected a5 00, got cf")).toBe(
+      "The ECU did not acknowledge the request. Reconnect and try again.",
+    );
   });
 });

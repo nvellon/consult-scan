@@ -29,6 +29,7 @@ import {
   FuelPanel,
   Intro,
   LiveTable,
+  RomPanel,
   SimulatorPanel,
 } from "@/ui/components";
 import { CsvReplayPanel } from "@/ui/components/CsvReplayPanel";
@@ -49,7 +50,6 @@ import { prepareReplay, replayReferences, replaySampleIndex } from "./replay";
 import { loadJson, restoreDeepScan, saveJson } from "./storage";
 
 const cx = createCx(styles);
-
 type VehicleProfile = "pathfinder" | "maxima";
 
 const FUEL_PRESETS: Record<VehicleProfile, FuelSettings> = {
@@ -77,6 +77,9 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
   const [source, setSource] = useState<TransportKind>(() => defaultSource(profile, demo));
   const [requesting, setRequesting] = useState(false);
   const [session, setSession] = useState<ConsultSession | null>(null);
+  const [view, setView] = useState<"overview" | "live" | "rom">("overview");
+  const [changingView, setChangingView] = useState(false);
+  const viewChange = useRef(false);
   const [state, setState] = useState<SessionState>("disconnected");
   const [message, setMessage] = useState("");
   const [, setTick] = useState(0);
@@ -147,7 +150,7 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
       {
         onState: (st, msg) => {
           setState(st);
-          if (msg) setMessage(msg);
+          if (msg) setMessage(describeError(msg));
         },
         onProgress: (p) => setMessage(describeProgress(p)),
         onSample: (sample) => {
@@ -167,15 +170,12 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
       undefined,
       pathfinder,
     );
+    setView("overview");
     setSession(s);
     setCodes(null);
     try {
-      await s.connect();
-      restoreDeepScan(s);
+      await s.connect(false);
       setMessage(m.connectedVia(transport.describe()));
-      if (!pathfinder) setCodes(await s.readFaultCodes());
-      if (pathfinder && !s.params.length) setMessage(m.pathfinder.noRegisters(m.units[s.unit]));
-      await s.startStreaming();
     } catch (err) {
       setMessage(describeError(err));
     }
@@ -238,6 +238,34 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
     setSession(null);
   };
 
+  const openView = async (next: typeof view) => {
+    if (!session || viewChange.current || next === view) return;
+    viewChange.current = true;
+    setChangingView(true);
+    try {
+      if (next === "overview") {
+        session.cancelProcedure?.();
+        await session.stopStreaming();
+        trip.current.lastT = undefined;
+      } else if (next === "live") {
+        await session.prepareLiveData();
+        if (session.state === "disconnected") return;
+        restoreDeepScan(session);
+        if (!pathfinder) setCodes(await session.readFaultCodes());
+        if (pathfinder && !session.params.length) setMessage(m.pathfinder.noRegisters(m.units[session.unit]));
+        await session.startStreaming();
+      } else if (session.unit !== "engine") {
+        await session.selectUnit("engine");
+      }
+      if (session.state !== "disconnected") setView(next);
+    } catch (err) {
+      setMessage(describeError(err));
+    } finally {
+      viewChange.current = false;
+      setChangingView(false);
+    }
+  };
+
   const selectUnit = async (unit: UnitId) => {
     if (!session) return;
     try {
@@ -259,6 +287,7 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
   const condition = detectCondition(judged);
   // RC-101..105: per-ECU suspect registers get no ranges.
   const partNumber = session?.partNumber;
+  const ecuIdentity = partNumber?.startsWith("unknown") ? "ECU identification unavailable" : partNumber;
   const suspect = useMemo(() => (isEngine ? suspectParams(partNumber) : new Map()), [partNumber, isEngine]);
   const profileRules = pathfinder ? pathfinderRules(condition, values) : VQ30DE_RULES;
   const rules = useMemo(() => (isEngine ? rulesWithout(profileRules, suspect) : []), [isEngine, profileRules, suspect]);
@@ -364,7 +393,7 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
 
       <div className={cx("status")}>
         <span className={cx(`state state-${state}`)}>{replay ? "CSV replay" : m.state[state]}</span>
-        {session?.partNumber && <span>{m.ecu(session.partNumber)}</span>}
+        {ecuIdentity && <span>{m.ecu(ecuIdentity)}</span>}
         {!pathfinder && connected && isEngine && <span className={cx("cond")}>{m.condition[condition]}</span>}
         {!pathfinder && connected && isEngine && (
           <span className={cx(problems ? "warn-text" : "ok-text")}>
@@ -374,16 +403,16 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
         <span className={cx("muted msg")}>{message}</span>
       </div>
 
-      {sim && <SimulatorPanel ecu={sim} />}
+      {sim && view === "live" && <SimulatorPanel ecu={sim} />}
 
-      {session && session.availableUnits.length > 1 && (
+      {session && view === "live" && session.availableUnits.length > 1 && (
         <nav className={cx("tabs")} aria-label={m.controlUnit}>
           {session.availableUnits.map((u) => (
             <button
               key={u}
               className={cx(session.unit === u ? "active" : "")}
               onClick={() => void selectUnit(u)}
-              disabled={!connected || state === "busy"}
+              disabled={!connected || state === "busy" || changingView}
             >
               {m.units[u]}
             </button>
@@ -391,165 +420,228 @@ export function App({ demo = PUBLIC_DEMO }: { demo?: boolean }) {
         </nav>
       )}
 
-      {displayedDiagnosis && <DiagnosisPanel diagnosis={displayedDiagnosis} />}
+      {session && view !== "overview" && (
+        <nav className={cx("tabs")} aria-label="ECU views">
+          <button
+            disabled={changingView || (view === "live" && state === "busy")}
+            onClick={() => void openView("overview")}
+          >
+            ECU overview
+          </button>
+        </nav>
+      )}
 
-      <main className={cx("grid")}>
-        <div className={cx("col-main")}>
-          {replay && replayData && replaySample ? (
-            <>
-              <CsvReplayPanel
-                filename={replay.filename}
-                duration={replayData.samples.at(-1)?.t ?? 0}
-                position={replayPosition}
-                setPosition={setReplayPosition}
-                onClose={() => setReplay(null)}
-              />
-              <LiveTable
-                params={replayData.params}
-                values={replaySample.values}
-                raw={replaySample.raw}
-                evaluations={replayChecks.evaluations}
-                condition={replayChecks.condition}
-                history={replayHistory}
-                rules={replayChecks.rules}
-                recordedValues={replaySample.recordedValues}
-              />
-            </>
-          ) : session && session.params.length > 0 ? (
-            <LiveTable
-              params={session.params}
-              values={values}
-              raw={session.latestRaw}
-              evaluations={evaluations}
-              condition={condition}
-              history={history}
-              rules={rules}
-              suspect={suspect}
-            />
-          ) : pathfinder ? null : demo && !session ? (
-            <>
-              <DemoBanner onStart={startDemo} />
-              <Intro />
-            </>
-          ) : (
-            <Intro />
-          )}
-        </div>
-        <aside className={cx("col-side")}>
-          {session &&
-            connected &&
-            isEngine &&
-            values.rpm !== undefined &&
-            (values.injLh !== undefined || values.injRh !== undefined) && (
-              <FuelPanel
-                provisional={pathfinder}
-                values={values}
-                trip={trip.current}
-                settings={fuelSettings}
-                onReset={resetTrip}
-                onSettings={setFuelSettings}
-                onCalibrate={(pumped) => {
-                  try {
-                    setFuelSettings(calibrate(fuelSettings, trip.current.litres, pumped));
-                    resetTrip();
-                    return null;
-                  } catch (err) {
-                    return describeError(err);
-                  }
-                }}
-              />
+      {session && view === "overview" ? (
+        <main className={cx("overview")} aria-labelledby="overview-title">
+          <h2 id="overview-title">ECU overview</h2>
+          <div className={cx("overview-actions")}>
+            <button
+              className={cx("overview-action live-action")}
+              aria-labelledby="open-live-title"
+              aria-describedby="open-live-description"
+              disabled={!connected || state === "busy" || changingView}
+              onClick={() => void openView("live")}
+            >
+              <span className={cx("action-icon")} aria-hidden="true">
+                <span className={cx("signal")}>∿</span>
+              </span>
+              <span className={cx("action-title")} id="open-live-title">
+                Live data
+              </span>
+              <span id="open-live-description">Monitor engine readings, check fault codes, and record a session.</span>
+              <span className={cx("action-arrow")} aria-hidden="true">
+                →
+              </span>
+            </button>
+            {pathfinder && (
+              <button
+                className={cx("overview-action ignition-action")}
+                aria-labelledby="open-ignition-title"
+                aria-describedby="open-ignition-description"
+                disabled={!connected || state === "busy" || changingView}
+                onClick={() => void openView("rom")}
+              >
+                <span className={cx("action-icon")} aria-hidden="true">
+                  <span className={cx("map-icon")} />
+                </span>
+                <span className={cx("action-title")} id="open-ignition-title">
+                  Ignition maps
+                </span>
+                <span id="open-ignition-description">View the stored spark advance by engine speed and load.</span>
+                <span className={cx("action-arrow")} aria-hidden="true">
+                  →
+                </span>
+              </button>
             )}
-          {session && connected && (
-            <CoveragePanel
-              session={session}
-              disabled={state === "busy"}
-              onChanged={() => setTick((n) => n + 1)}
-              onMessage={setMessage}
-            />
-          )}
-          {replay && (
-            <section className={cx("card")}>
-              <h2>Disabled during CSV replay</h2>
-              <p>ECU connection, control-unit scans, fault codes, live fuel and trip tracking, and logging.</p>
-              <p>Labels and expected ranges use the selected vehicle profile.</p>
-            </section>
-          )}
-          {(replay || !pathfinder || (session && connected && isEngine)) && (
-            <FaultCodesPanel
-              title={session && !isEngine ? m.faultCodesOf(m.units[session.unit]) : m.faultCodes}
-              canClear={!pathfinder && (!session || UNITS[session.unit].canClearCodes)}
-              codes={replay ? null : codes}
-              disabled={!connected || state === "busy"}
-              onRead={async () => {
-                if (pathfinder) {
-                  setCodes(null);
-                  setMessage("");
-                }
-                try {
-                  setCodes(await session!.readFaultCodes());
-                } catch (err) {
-                  setMessage(describeError(err));
-                }
-              }}
-              onClear={async () => {
-                try {
-                  await session!.clearFaultCodes();
-                  setCodes(await session!.readFaultCodes());
-                } catch (err) {
-                  setMessage(describeError(err));
-                }
-              }}
-            />
-          )}
-          {session && <BitsPanel params={session.params} values={values} />}
-          {replayData && replaySample && <BitsPanel params={replayData.params} values={replaySample.values} replay />}
-          <section className={cx("card")}>
-            <h2>{m.logging}</h2>
-            {csvError && <p role="alert">{csvError}</p>}
-            <div className={cx("actions")}>
-              <input
-                ref={csvInput}
-                type="file"
-                name="csvRecording"
-                accept=".csv,text/csv"
-                aria-label="CSV recording"
-                hidden
-                onChange={(event) => {
-                  const file = event.currentTarget.files?.[0];
-                  event.currentTarget.value = "";
-                  if (file) void openCsv(file);
-                }}
-              />
-              <button
-                disabled={!!session || requesting || loadingCsv || !!replay}
-                onClick={() => csvInput.current?.click()}
-              >
-                {loadingCsv ? "Opening CSV…" : "Open CSV"}
-              </button>
-              <button
-                onClick={toggleRecording}
-                disabled={!recording && (!connected || !session?.params.length)}
-                className={cx(recording ? "rec" : "")}
-              >
-                {recording ? m.stopRecording(recording.length) : m.recordCsv}
-              </button>
-              <button
-                onClick={() =>
-                  downloadText(
-                    `consult-traffic-${timestampForFile()}.txt`,
-                    traffic.current.join("\n") + "\n",
-                    "text/plain",
-                  )
-                }
-                disabled={!!replay || traffic.current.length === 0}
-                title={m.saveTrafficTitle}
-              >
-                {m.saveTraffic}
-              </button>
+          </div>
+        </main>
+      ) : session && view === "rom" ? (
+        <main>
+          <RomPanel session={session} disabled={!connected || state === "busy" || changingView} />
+        </main>
+      ) : (
+        <>
+          {displayedDiagnosis && <DiagnosisPanel diagnosis={displayedDiagnosis} />}
+
+          <main className={cx("grid")}>
+            <div className={cx("col-main")}>
+              {replay && replayData && replaySample ? (
+                <>
+                  <CsvReplayPanel
+                    filename={replay.filename}
+                    duration={replayData.samples.at(-1)?.t ?? 0}
+                    position={replayPosition}
+                    setPosition={setReplayPosition}
+                    onClose={() => setReplay(null)}
+                  />
+                  <LiveTable
+                    params={replayData.params}
+                    values={replaySample.values}
+                    evaluations={replayChecks.evaluations}
+                    condition={replayChecks.condition}
+                    history={replayHistory}
+                    rules={replayChecks.rules}
+                    recordedValues={replaySample.recordedValues}
+                  />
+                </>
+              ) : session && session.params.length > 0 ? (
+                <LiveTable
+                  params={session.params}
+                  values={values}
+                  evaluations={evaluations}
+                  condition={condition}
+                  history={history}
+                  rules={rules}
+                  suspect={suspect}
+                />
+              ) : pathfinder ? null : demo && !session ? (
+                <>
+                  <DemoBanner onStart={startDemo} />
+                  <Intro />
+                </>
+              ) : (
+                <Intro />
+              )}
             </div>
-          </section>
-        </aside>
-      </main>
+            <aside className={cx("col-side")}>
+              {session &&
+                connected &&
+                isEngine &&
+                values.rpm !== undefined &&
+                (values.injLh !== undefined || values.injRh !== undefined) && (
+                  <FuelPanel
+                    provisional={pathfinder}
+                    values={values}
+                    trip={trip.current}
+                    settings={fuelSettings}
+                    onReset={resetTrip}
+                    onSettings={setFuelSettings}
+                    onCalibrate={(pumped) => {
+                      try {
+                        setFuelSettings(calibrate(fuelSettings, trip.current.litres, pumped));
+                        resetTrip();
+                        return null;
+                      } catch (err) {
+                        return describeError(err);
+                      }
+                    }}
+                  />
+                )}
+              {session && connected && (
+                <CoveragePanel
+                  session={session}
+                  disabled={state === "busy" || changingView}
+                  onChanged={() => setTick((n) => n + 1)}
+                  onMessage={setMessage}
+                />
+              )}
+              {replay && (
+                <section className={cx("card")}>
+                  <h2>Disabled during CSV replay</h2>
+                  <p>ECU connection, control-unit scans, fault codes, live fuel and trip tracking, and logging.</p>
+                  <p>Labels and expected ranges use the selected vehicle profile.</p>
+                </section>
+              )}
+              {(replay || !pathfinder || (session && connected && isEngine)) && (
+                <FaultCodesPanel
+                  title={session && !isEngine ? m.faultCodesOf(m.units[session.unit]) : m.faultCodes}
+                  canClear={!pathfinder && (!session || UNITS[session.unit].canClearCodes)}
+                  codes={replay ? null : codes}
+                  disabled={!connected || state === "busy" || changingView}
+                  onRead={async () => {
+                    if (pathfinder) {
+                      setCodes(null);
+                      setMessage("");
+                    }
+                    try {
+                      setCodes(await session!.readFaultCodes());
+                    } catch (err) {
+                      setMessage(describeError(err));
+                    }
+                  }}
+                  onClear={async () => {
+                    try {
+                      await session!.clearFaultCodes();
+                      setCodes(await session!.readFaultCodes());
+                    } catch (err) {
+                      setMessage(describeError(err));
+                    }
+                  }}
+                />
+              )}
+              {session && <BitsPanel params={session.params} values={values} />}
+              {replayData && replaySample && (
+                <BitsPanel params={replayData.params} values={replaySample.values} replay />
+              )}
+              <section className={cx("card")}>
+                <h2>{m.logging}</h2>
+                {csvError && <p role="alert">{csvError}</p>}
+                <div className={cx("actions")}>
+                  <input
+                    ref={csvInput}
+                    type="file"
+                    name="csvRecording"
+                    accept=".csv,text/csv"
+                    aria-label="CSV recording"
+                    hidden
+                    onChange={(event) => {
+                      const file = event.currentTarget.files?.[0];
+                      event.currentTarget.value = "";
+                      if (file) void openCsv(file);
+                    }}
+                  />
+                  <button
+                    disabled={!!session || requesting || loadingCsv || !!replay}
+                    onClick={() => csvInput.current?.click()}
+                  >
+                    {loadingCsv ? "Opening CSV…" : "Open CSV"}
+                  </button>
+                  <button
+                    onClick={toggleRecording}
+                    disabled={!recording && (!connected || !session?.params.length)}
+                    className={cx(recording ? "rec" : "")}
+                  >
+                    {recording ? m.stopRecording(recording.length) : m.recordCsv}
+                  </button>
+                  <button
+                    onClick={() =>
+                      downloadText(
+                        `consult-traffic-${timestampForFile()}.txt`,
+                        traffic.current.join("\n") + "\n",
+                        "text/plain",
+                      )
+                    }
+                    disabled={!!replay || traffic.current.length === 0}
+                    title={m.saveTrafficTitle}
+                  >
+                    {m.saveTraffic}
+                  </button>
+                </div>
+              </section>
+            </aside>
+          </main>
+        </>
+      )}
     </div>
   );
 }

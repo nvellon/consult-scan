@@ -20,7 +20,7 @@ Full reference: [Consult-I protocol reference](consult-protocol.md). Authoritati
 | `D1` | fault codes, pairs `[code, startsSince]`, code = byte as two hex digits (0x12 → 12, FC-101), 0x55 = none | `2E` |
 | `C1` | clear fault codes (needs user confirmation) | `3E` |
 | `F0` / `30` | go / stop | — / `CF` |
-| `C9 hi lo` | ROM/RAM byte read (max 8 per request) — not used, needs a spec | `36 hi lo` |
+| `C9 hi lo` | ROM/RAM byte read (max 8 per request), used for the [Pathfinder ignition maps](../specs/015-rom-probe/spec.md#consult-scan-rom-viewer) | `36 hi lo` |
 | `0A 88 mm` | power balance (spec 012): `mm` = one cylinder bit, `00` = all firing. Only via `PowerBalanceRunner` | `F5 88 mm` |
 | `0A tt dd` (other `tt`) | other active tests — **forbidden** without an approved safety spec | — |
 

@@ -8,5 +8,6 @@ export * from "./FuelPanel";
 export * from "./Intro";
 export * from "./LiveTable";
 export * from "./PowerBalancePanel";
+export * from "./RomPanel";
 export * from "./SimulatorPanel";
 export * from "./Sparkline";

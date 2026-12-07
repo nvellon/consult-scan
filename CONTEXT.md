@@ -1,6 +1,6 @@
 # Pathfinder vehicle context
 
-This file records the truck, diagnostic captures, and findings as of 2026-12-05. See [Consult Scan development context](APP_CONTEXT.md) for the app and local setup.
+This file records the truck, diagnostic captures, and findings as of 2026-12-07. See [Consult Scan development context](APP_CONTEXT.md) for the app and local setup.
 
 ## Owner and vehicle
 
@@ -87,17 +87,23 @@ On the second page, `13=85`, `1C=5B`, `1D=5F`, `1E=40`, `1F=01`, `21=31`, `30=66
 - In the second CSV, front oxygen sensor ranges were **0.07–0.83 V** (bank 1) and **0.05–0.82 V** (bank 2), while rears were **0.25–0.26 V** and **0.57–0.70 V**. These are observed decoded outputs at idle. They do not establish sensor or catalyst health.
 - The second CSV's candidate load was **30.5–32.0%**, absolute throttle **0.00 V**, airflow percent **2%**, and EVAP pressure sensor voltage **0.52–1.54 V**. These use provisional mappings. The absolute throttle result differs from the separate TPS voltage reading because the definitions use different registers. The nominal ignition switch field varied **72–76** in the export, and the heater fields stayed at **102** and **129**. These numbers are raw numeric values behind the provisional switch interpretation.
 
-## Provisional Pathfinder ignition timing conversion
+## Pathfinder ignition timing conversion
 
-The generic register table gives `degrees BTDC = 110 − unsigned byte` for CONSULT register `0x16`. That makes `2D` equal 65° in the cold log and implies bytes `39`–`41` for the repeatable warm result of 45–53°. No source found so far establishes a different conversion for `23710-1W110` ROM `0084`, and no independent reading verifies the generic one on this ECU. The warm factory **base timing** reference of **15° ± 2° BTDC** applies under the prescribed inspection conditions. It is not an offset to subtract from the app's normal running value.
+The generic register table gives `degrees BTDC = 110 − unsigned byte` for CONSULT register `0x16`. That makes `2D` equal 65° in the cold log and implies bytes `39`–`41` for the repeatable warm result of 45–53°. The December 7 firmware analysis supports `70 − unsigned byte` for `23710-1W110` ROM `0084`. The ECU maps register `0x16` to `0xF972` and derives the reported byte from 70 minus advance. Physical timing still needs a timing-light check. [Firmware trace](specs/015-rom-probe/spec.md#lower-firmware-and-ignition-results) The warm factory **base timing** reference of **15° ± 2° BTDC** applies under the prescribed inspection conditions. It is not an offset to subtract from the app's normal running value.
 
-Under the provisional `70 − unsigned byte` conversion, key-on byte `00` displays 70° and carries no physical spark angle.
+Under the `70 − unsigned byte` conversion, key-on byte `00` displays 70° and carries no physical spark angle.
 
 The earlier `consult-traffic-2026-12-04T12-41-21.txt` capture provides a direct key-on check: all 162 complete timing-page frames after explicit stream starts had zero RPM and raw `0x16=00` (generic 110° BTDC). Applying the inverse of the original generic decoder to the warm-up CSV gives implied bytes `3C` (50°) early in cranking and `2D` (65°) at the startup flare. Those CSV bytes are reconstructed from app output. The transition shows that the field responds to engine state, but supplies no reference angle for either scale or offset.
 
-The later `consult-2026-12-04T13-45-32.csv` capture (14,362 rows over 502.923 seconds) supports a provisional running conversion of `70 − unsigned byte`. At 350–400 s and 450–503 s, warm idle was 788 rpm median and the app's timing was 51° median (inferred `3B`). At 300–344 s, the app reported 81° throughout (inferred `1D`) at a median 2,125 rpm. At 412–446 s, 967 of 974 samples reported 81° at a median 2,000 rpm. Both steady operating points match Car Scanner after subtracting 40° from the generic app value. After throttle release, the CSV includes 47°, 53° and 51° near idle, corresponding to the owner's manual observations of 7°, 13° and 11° under the candidate conversion.
+The later `consult-2026-12-04T13-45-32.csv` capture (14,362 rows over 502.923 seconds) provided the initial evidence for the running conversion of `70 − unsigned byte`. At 350–400 s and 450–503 s, warm idle was 788 rpm median and the app's timing was 51° median (inferred `3B`). At 300–344 s, the app reported 81° throughout (inferred `1D`) at a median 2,125 rpm. At 412–446 s, 967 of 974 samples reported 81° at a median 2,000 rpm. Both steady operating points match Car Scanner after subtracting 40° from the generic app value. After throttle release, the CSV includes 47°, 53° and 51° near idle, corresponding to the owner's manual observations of 7°, 13° and 11° under the candidate conversion.
 
 The two tools' readings are matched by operating condition. The CSV exports decoded angles, so the register bytes were reconstructed by reversing `110 − byte`. Car Scanner's key-on 63.5° is consistent with the maximum output of standard PID `0E`; the OBD response byte was not captured. The candidate conversion applies to the observed running conditions. A timing light can verify physical spark timing, and paired raw readings at additional operating points can test the conversion further.
+
+## ECU ROM and remap investigation
+
+- On December 7, a standalone FTDI serial session verified the ECU ID `23710-1W110` (ROM `0084`) and read memory through CONSULT-I command `C9` with the truck parked, ignition on, and engine off. Two reads of `0x0000–0x7FFF` matched byte for byte. In the upper capture, `0x8000–0xE67F` was stable across both reads. The firmware uses `0xE680–0xEFFF` to expose live memory, and 305 bytes in that window changed between passes. The ECU rejected the batch starting at `0xF000`. [Capture and firmware trace](specs/015-rom-probe/spec.md#extended-capture-findings)
+- The H8/500 firmware uses two identical 16 × 16 base ignition maps at `0x0C00` and `0x0D00`. Their RPM axis at `0x0E10` uses 50 rpm per count, and their load axis at `0x0E00` uses internal ECU load counts. At 2,000 rpm and load count 72, both maps store `A6`, which decodes to **38° BTDC** before running corrections. The high-bit flag meaning, exact map-selection roles, and physical timing remain unverified. [Ignition map findings](specs/015-rom-probe/spec.md#lower-firmware-and-ignition-results)
+- Remap status remains undetermined. A verified stock `23710-1W110 / 0084` image is still needed for a cell-by-cell comparison. [Ignition analysis](specs/015-rom-probe/spec.md#lower-firmware-and-ignition-results)
 
 ## Road trip findings
 

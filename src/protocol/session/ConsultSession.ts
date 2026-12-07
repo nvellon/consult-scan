@@ -9,6 +9,14 @@ import { ConsultClient, ConsultError, DEFAULT_TIMINGS } from "@/protocol/consult
 import type { FaultCodeReading } from "@/protocol/fault-codes";
 import type { ParamDef, ParamValues, RawValues } from "@/protocol/registers";
 import { pageParams, param, paramsForRegisters, registersOf, undocumentedParam } from "@/protocol/registers";
+import type { IgnitionCalibration } from "@/protocol/rom";
+import {
+  decodeIgnitionCalibration,
+  IGNITION_AXIS_OFFSET,
+  IGNITION_ROM_LENGTH,
+  IGNITION_ROM_START,
+  PATHFINDER_ROM_ID,
+} from "@/protocol/rom";
 import type { UnitId } from "@/protocol/units";
 import { UNIT_LIST, UNITS } from "@/protocol/units";
 import type { Transport } from "@/transport/types";
@@ -52,6 +60,7 @@ export class ConsultSession {
   private queue: Promise<unknown> = Promise.resolve();
   private stream: StreamHandle | null = null;
   private streaming = false;
+  private disconnecting = false;
 
   constructor(
     readonly transport: Transport,
@@ -80,7 +89,8 @@ export class ConsultSession {
     return this.pathfinder && unit === "engine" ? PATHFINDER_PARAMS : UNITS[unit].params;
   }
 
-  async connect(): Promise<void> {
+  async connect(detectRegisters = true): Promise<void> {
+    this.disconnecting = false;
     this.setState("connecting");
     try {
       await this.transport.open();
@@ -88,7 +98,7 @@ export class ConsultSession {
       await this.initUnit(UNITS.engine.initByte);
       this.events.onProgress?.({ kind: "part-number" });
       this.partNumber = (await this.client.readPartNumber()).partNumber;
-      await this.detect("engine");
+      if (detectRegisters) await this.detect("engine");
       this.setState("idle");
     } catch (err) {
       this.setState("error", errorMessage(err));
@@ -209,12 +219,17 @@ export class ConsultSession {
     detection.undocumented = [...new Set(registers)].filter((reg) => !mapped.has(reg)).map(undocumentedParam);
   }
 
+  /** Prepare the current unit on demand when the live-data view opens. */
+  async prepareLiveData(): Promise<void> {
+    await this.withStreamPaused(() => this.detect(this.unit));
+  }
+
   /**
    * LD-102: stream all supported params. When they do not fit one frame
    * (20 registers), rotate through pages, `framesPerPage` frames each.
    */
   async startStreaming(framesPerPage = 6): Promise<void> {
-    if (this.streaming) return;
+    if (this.streaming || this.disconnecting) return;
     const pages = pageParams(this.params);
     if (!pages.length) return;
     this.streaming = true;
@@ -237,7 +252,7 @@ export class ConsultSession {
           this.stream = null;
           pageIndex++;
         }
-        this.setState("idle");
+        if (this.state === "streaming" && !this.disconnecting) this.setState("idle");
       } catch (err) {
         this.streaming = false;
         this.stream = null;
@@ -272,6 +287,63 @@ export class ConsultSession {
     await this.queue;
   }
 
+  get canReadIgnitionMaps(): boolean {
+    return this.pathfinder && this.unit === "engine" && this.partNumber === PATHFINDER_ROM_ID;
+  }
+
+  /** ROM-110/111/113: only a verified engine identity can request the calibration. */
+  async readIgnitionMaps(
+    controller: AbortController,
+    onProgress: (bytes: number, calibration?: IgnitionCalibration) => void,
+  ): Promise<IgnitionCalibration> {
+    if (
+      !this.canReadIgnitionMaps ||
+      this.disconnecting ||
+      this.cancelProcedure ||
+      (this.state !== "idle" && this.state !== "streaming")
+    ) {
+      throw new ConsultError("Ignition maps are unavailable in this session");
+    }
+    const { signal } = controller;
+    this.cancelProcedure = () => controller.abort();
+    try {
+      return await this.withStreamPaused(async () => {
+        signal.throwIfAborted();
+        if (!this.canReadIgnitionMaps) throw new ConsultError("Engine ECU changed before the ROM read");
+        let rpm: number | undefined;
+        try {
+          ({ rpm } = await this.client.readParams([param("rpm")]));
+        } catch (err) {
+          await this.client.resync().catch(() => undefined);
+          throw err;
+        }
+        if (rpm !== 0) throw new ConsultError("The ROM read requires a fresh reading of 0 rpm.");
+        const bytes = new Uint8Array(IGNITION_ROM_LENGTH);
+        let received = 0;
+        const readRange = async (start: number, end: number) => {
+          for (let offset = start; offset < end; offset += 8) {
+            signal.throwIfAborted();
+            const batch = await this.client.readRomBatch(IGNITION_ROM_START + offset, Math.min(8, end - offset));
+            bytes.set(batch, offset);
+            received += batch.length;
+            const calibration =
+              received >= IGNITION_ROM_LENGTH - IGNITION_AXIS_OFFSET
+                ? decodeIgnitionCalibration(bytes, offset < IGNITION_AXIS_OFFSET ? offset + batch.length : 0)
+                : undefined;
+            onProgress(received, calibration);
+            signal.throwIfAborted();
+          }
+        };
+        // ROM-115: publish tables only after both axes have been validated.
+        await readRange(IGNITION_AXIS_OFFSET, bytes.length);
+        await readRange(0, IGNITION_AXIS_OFFSET);
+        return decodeIgnitionCalibration(bytes);
+      });
+    } finally {
+      this.cancelProcedure = null;
+    }
+  }
+
   readFaultCodes(): Promise<FaultCodeReading[]> {
     return this.withStreamPaused(async () => {
       const codes = await this.client.readFaultCodes(this.pathfinder && this.unit === "engine");
@@ -296,6 +368,7 @@ export class ConsultSession {
   }
 
   async disconnect(): Promise<void> {
+    this.disconnecting = true;
     this.cancelProcedure?.();
     await this.stopStreaming().catch(() => undefined);
     await this.transport.close();
@@ -303,14 +376,18 @@ export class ConsultSession {
   }
 
   private async withStreamPaused<T>(op: () => Promise<T>): Promise<T> {
+    if (this.disconnecting) throw new ConsultError("The ECU is disconnecting");
     const wasStreaming = this.streaming;
-    if (wasStreaming) await this.stopStreaming();
     this.setState("busy");
     try {
+      if (wasStreaming) await this.stopStreaming();
+      if (this.disconnecting) throw new ConsultError("The ECU is disconnecting");
       return await this.exclusive(op);
     } finally {
-      this.setState("idle");
-      if (wasStreaming) void this.startStreaming();
+      if (!this.disconnecting) {
+        this.setState("idle");
+        if (wasStreaming) void this.startStreaming();
+      }
     }
   }
 

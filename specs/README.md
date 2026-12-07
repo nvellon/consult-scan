@@ -20,6 +20,8 @@ Workflow: [Spec-driven development](../docs/spec-driven-development.md). Statuse
 | 013 | [A32 register map corrections (first car session)](013-a32-register-corrections/spec.md) | RC | implemented |
 | 014 | [Public demo build](014-public-demo/spec.md) | DM | implemented |
 
+| 015 | [Pathfinder ROM read probe](015-rom-probe/spec.md) | ROM | implemented |
+
 Nothing is `verified-on-car` yet. First real-car data (ECU 23710-44U01, 2026-10-13, engine off + warm idle) is analysed in spec 013.
 
 ## Backlog (no spec yet)
@@ -28,5 +30,5 @@ Nothing is `verified-on-car` yet. First real-car data (ECU 23710-44U01, 2026-10-
 - Fuel columns (L/h, L/100 km) in the CSV export
 - Confirm bit positions (008) and A/T presence (009) after a car session
 - ABS / airbag units: select bytes unknown — wider select-byte scan needs a spec
-- ROM read (`C9`) for ECU identification — read-only but large; needs a spec
+- Full ROM export and stock calibration comparison
 - Other active tests (fuel %, timing, AAC, fuel pump, self-learn clear) — **require their own safety-reviewed spec**

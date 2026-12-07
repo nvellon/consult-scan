@@ -99,3 +99,94 @@ button.rec {
   border-bottom-color: var(--accent);
   font-weight: 600;
 }
+
+.overview {
+  max-width: 920px;
+  margin: clamp(20px, 5vw, 56px) auto 0;
+}
+
+.overview h2 {
+  margin: 0 0 18px;
+  font-size: clamp(24px, 3vw, 32px);
+  letter-spacing: -0.035em;
+}
+
+.overview-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+}
+
+.overview-action {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: clamp(18px, 3vw, 28px);
+  min-height: 158px;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.overview-action:not(:disabled):hover {
+  border-color: var(--action-color);
+}
+
+.overview-action:focus-visible {
+  outline: 2px solid var(--action-color);
+  outline-offset: 3px;
+}
+
+.live-action {
+  --action-color: #207a78;
+  --icon-bg: #e1f2ef;
+}
+
+.ignition-action {
+  --action-color: #92551d;
+  --icon-bg: #faecd8;
+}
+
+.action-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  color: var(--action-color);
+  background: var(--icon-bg);
+}
+
+.signal {
+  font-size: 32px;
+  line-height: 1;
+}
+
+.map-icon {
+  width: 20px;
+  height: 20px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  background:
+    linear-gradient(90deg, transparent 46%, currentColor 46% 54%, transparent 54%),
+    linear-gradient(transparent 46%, currentColor 46% 54%, transparent 54%);
+}
+
+.action-title {
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.action-arrow {
+  position: absolute;
+  top: clamp(18px, 3vw, 28px);
+  right: clamp(18px, 3vw, 28px);
+  color: var(--action-color);
+  font-size: 20px;
+}

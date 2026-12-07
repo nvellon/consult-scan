@@ -50,7 +50,7 @@ export function FaultCodesPanel({ title, canClear = true, codes, disabled, onRea
               <li key={c.code} className={cx(c.startsSinceObserved === 0 ? "present" : "past")}>
                 <span className={cx("dtc-code")}>{c.code}</span>
                 <div>
-                  <div className={cx("dtc-name")}>{c.name}</div>
+                  <div className={cx("dtc-name")}>{c.name.replace(/\s+\(raw [^)]+\)$/, "")}</div>
                   <div className={cx("muted small")}>
                     {c.startsSinceObserved === 0 ? m.presentNow : m.lastSeen(c.startsSinceObserved)}
                   </div>

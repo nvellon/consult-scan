@@ -34,8 +34,8 @@ it("LOG-301..305: opens, plays, pauses, seeks and closes a recording offline", a
   expect(screen.getByText("800")).toBeVisible();
   expect(screen.getAllByRole("columnheader", { name: "Expected" }).length).toBeGreaterThan(0);
   expect(screen.getByRole("row", { name: /MAF sensor voltage/ })).toHaveTextContent("1–1.70");
-  expect(screen.getByText("Register 0x18")).toBeVisible();
-  expect(screen.getByTitle("Raw bytes from the ECU: 02")).toHaveTextContent("2");
+  expect(screen.queryByText("Register 0x18")).toBeNull();
+  expect(screen.queryByTitle("Raw bytes from the ECU: 02")).toBeNull();
   expect(screen.queryByText("02")).toBeNull();
   expect(screen.getByText("Disabled during CSV replay")).toBeVisible();
   expect(screen.getByText("Identified")).toBeVisible();
@@ -65,7 +65,7 @@ it("LOG-301..305: opens, plays, pauses, seeks and closes a recording offline", a
     expect(maf).not.toHaveTextContent("1–1.70");
     expect(maf.querySelector("svg rect")).toBeNull();
     expect(maf).toHaveClass("st-na");
-    expect(screen.getAllByText("Switch byte missing from this sample").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Switch readings unavailable for this sample").length).toBeGreaterThan(0);
     expect(view.getByRole("button", { name: "Play" })).toBeEnabled();
 
     fireEvent.click(view.getByRole("button", { name: "Close" }));

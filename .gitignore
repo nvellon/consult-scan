@@ -5,3 +5,7 @@ coverage
 .DS_Store
 .env*
 logs/
+
+# Local ECU ROM captures and their derived exports.
+docs/captures/*.bin
+docs/captures/r50-*-1w110-0084-ignition.csv

@@ -15,7 +15,7 @@ Unknown/undocumented registers may also exist on this ECU. Goal: read **everythi
 | ID | Requirement | Acceptance criterion |
 |---|---|---|
 | XD-101 | Add every register from the PLMS generic table not yet mapped (below). Scalings not given by PLMS are tentative and recorded as unverified in development notes. | All addresses below present in `PARAMS`. |
-| XD-102 | Every value row with captured bytes MUST provide them in hex in a value tooltip, so tentative scalings can be checked against the FSM later. | Hovering over a reading with captured bytes reveals its hex bytes. |
+| XD-102 | Display interpreted readings and keep raw bytes in the traffic log for analysis. | The live table and its tooltips contain no raw bytes. |
 
 | Reg | Name (FSM) | Decode (tentative unless PLMS gives it) |
 |---|---|---|
@@ -56,7 +56,7 @@ Unknown/undocumented registers may also exist on this ECU. Goal: read **everythi
 | ID | Requirement | Acceptance criterion |
 |---|---|---|
 | XD-301 | A user-triggered "Deep scan" MUST probe every register address 0x00–0xFF (read-only `5A rr`) and record which answer. | Simulator with an extra undocumented register → found. |
-| XD-302 | Supported addresses that are not in the map MUST be streamed and shown in an "Undocumented registers" panel as raw hex + decimal with a trend. | Panel lists them. |
+| XD-302 | Supported addresses outside the known map remain available in exported diagnostic data. Show the unidentified reading count in Data coverage. | The coverage count includes raw-only parameters and the live table displays interpreted values. |
 | XD-303 | Deep scan results SHOULD persist per ECU part number in `localStorage`, so it runs once. | Reconnect skips scan. |
 | XD-304 | The scan MUST be cancellable and show progress. | Progress `n/256`. |
 

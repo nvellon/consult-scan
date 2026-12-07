@@ -1,7 +1,7 @@
 import { rulesFor } from "@/analysis/evaluate";
 import type { ReferenceRule } from "@/analysis/reference-ranges";
 import { VQ30DE_RULES } from "@/analysis/reference-ranges";
-import { formatRaw, formatValue } from "@/protocol/registers";
+import { formatValue } from "@/protocol/registers";
 import { Sparkline } from "@/ui/components/Sparkline";
 import { createCx } from "@/ui/lib";
 import { fmt, m, unitLabel } from "@/ui/messages";
@@ -12,11 +12,10 @@ import type { LiveTableProps } from "./types";
 
 const cx = createCx(styles);
 
-/** LD-201..204, XD-102, RC-103..104: grouped live values with a raw-byte tooltip, expected range and trend. */
+/** LD-201..204, XD-102, RC-103..104: grouped live values with expected range and trend. */
 export function LiveTable({
   params,
   values,
-  raw,
   evaluations,
   condition,
   history,
@@ -30,7 +29,7 @@ export function LiveTable({
   return (
     <div className={cx("live")}>
       {GROUPS.map((group) => {
-        const rows = params.filter((p) => p.group === group && p.kind !== "bits");
+        const rows = params.filter((p) => p.group === group && p.kind !== "bits" && p.unit !== "raw");
         if (!rows.length) return null;
         return (
           <section key={group} className={cx("card")}>
@@ -49,7 +48,6 @@ export function LiveTable({
               <tbody>
                 {rows.map((p) => {
                   const v = values[p.id];
-                  const rawHex = formatRaw(raw[p.id]);
                   const ev = evaluations[p.id];
                   const rule = rulesFor(p.id, condition, rules).at(-1);
                   const sus = suspect?.get(p.id);
@@ -65,12 +63,7 @@ export function LiveTable({
                       <td>
                         <div className={cx("pname")}>{p.label}</div>
                         <div className={cx("fsm")}>
-                          {p.registers.length > 0 && (
-                            <>
-                              {p.fsmName} · {m.reg}{" "}
-                              {p.registers.map((r) => `0x${r.toString(16).padStart(2, "0").toUpperCase()}`).join("/")}
-                            </>
-                          )}
+                          {p.fsmName}
                           {sus && (
                             <span className={cx("tag tag-suspect")} title={`${m.suspectTitle} ${sus.reason}`}>
                               {m.suspect}
@@ -80,8 +73,11 @@ export function LiveTable({
                       </td>
                       <td className={cx("num")}>
                         <span className={cx("dot")} aria-label={ev?.status} />
-                        <span className={cx("val")} title={rawHex ? `${m.rawTitle}: ${rawHex}` : undefined}>
-                          {(numeric && recordedValues?.[p.id]) || formatValue(p, v)}
+                        <span className={cx("val")}>
+                          {(numeric && recordedValues?.[p.id]) ||
+                            (p.kind === "enum" && v !== undefined
+                              ? (p.enumLabels?.[v] ?? "Unidentified")
+                              : formatValue(p, v))}
                         </span>
                         {v !== undefined && <span className={cx("unit")}>{unitLabel(p.unit)}</span>}
                       </td>

@@ -20,7 +20,7 @@ export function describeProgress(p: Progress): string {
     case "detect":
       return m.progress.detect(unitName(p.unit), p.i, p.n);
     case "looking-for-unit":
-      return m.progress.lookingForUnit(typeof p.unit === "number" ? m.controlUnitSelector(p.unit) : unitName(p.unit));
+      return m.progress.lookingForUnit(typeof p.unit === "number" ? "unidentified control unit" : unitName(p.unit));
     case "units-found":
       return m.progress.unitsFound(p.units.map((u) => unitName(u)).join(", "));
     case "deep-scan":
@@ -36,7 +36,7 @@ export function describeProgress(p: Progress): string {
 export function describeError(err: unknown): string {
   if (err instanceof ConsultError) {
     if (err.code === "init-failed") return m.errors.initFailed;
-    if (err.code === "unit-init-failed") return m.errors.unitInitFailed(err.detail ?? "?");
+    if (err.code === "unit-init-failed") return m.errors.unitInitFailed;
     if (err.code === "clear-not-allowed") return m.errors.clearNotAllowed;
   }
   if (err instanceof FuelCalibrationError) {
@@ -44,5 +44,11 @@ export function describeError(err: unknown): string {
       ? m.errors.calibrateTooShort(MIN_CALIBRATION_LITRES, fmt(err.have, 1))
       : m.errors.calibrateBadInput;
   }
-  return err instanceof Error ? err.message : String(err);
+  const message = err instanceof Error ? err.message : String(err);
+  if (message.startsWith("ROM read at ")) return "The ECU did not complete the ROM read. Try reading the maps again.";
+  if (/^(Unexpected echo|ECU rejected command)/.test(message)) {
+    return "The ECU did not acknowledge the request. Reconnect and try again.";
+  }
+  if (/\b0x[0-9a-f]+\b/i.test(message)) return "The ECU did not return the expected data.";
+  return message;
 }

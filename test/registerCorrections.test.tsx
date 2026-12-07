@@ -55,7 +55,7 @@ describe("RC-1xx: suspect registers per ECU", () => {
     expect(rulesWithout(VQ30DE_RULES, fake).some((r) => r.param === "coolant")).toBe(true);
   });
 
-  it("RC-103/104: suspect row stays visible with a raw-byte tooltip, tagged and not coloured", () => {
+  it("RC-103/104: suspect row stays visible and tagged without exposing the raw byte", () => {
     const values = { rpm: 950, coolant: 82, wastegate: 180, timing: 26 };
     const suspect = suspectParams(A32);
     const rules = rulesWithout(VQ30DE_RULES, suspect);
@@ -63,7 +63,6 @@ describe("RC-1xx: suspect registers per ECU", () => {
       <LiveTable
         params={PARAMS}
         values={values}
-        raw={{ wastegate: [0xb4] }}
         evaluations={evaluateAll(values, "warm-idle", rules)}
         condition="warm-idle"
         history={[]}
@@ -74,7 +73,7 @@ describe("RC-1xx: suspect registers per ECU", () => {
     const row = html.match(/<tr class="st-([\w-]+)"(?:(?!<\/tr>).)*WASTE GATE SOL(?:(?!<\/tr>).)*<\/tr>/s);
     expect(row?.[1]).toBe("suspect");
     expect(row?.[0]).toContain(">suspect<");
-    expect(row?.[0]).toContain('title="Raw bytes from the ECU: B4"');
+    expect(row?.[0]).not.toContain("Raw bytes from the ECU");
     const timingRow = html.match(/<tr class="st-(\w+)"(?:(?!<\/tr>).)*Ignition timing/s);
     expect(timingRow?.[1]).toBe("bad"); // real-car finding stays visible
   });

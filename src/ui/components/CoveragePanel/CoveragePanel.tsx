@@ -12,6 +12,7 @@ export function CoveragePanel({ session, disabled, onChanged, onMessage }: Cover
   const abort = useRef<AbortController | null>(null);
   const mapped = session.startupRegisters.length;
   const answering = registersOf(session.params).length;
+  const unidentified = session.params.filter((param) => param.unit === "raw").length;
 
   const scanUnits = async () => {
     setBusy("units");
@@ -52,17 +53,15 @@ export function CoveragePanel({ session, disabled, onChanged, onMessage }: Cover
       <h2>{m.coverageTitle}</h2>
       <p className="small">
         {m.coverageSummary(
-          session.params.length,
+          session.params.length - unidentified,
           answering,
           m.units[session.unit],
           mapped,
-          session.undocumented.length,
+          unidentified,
         )}
       </p>
       {session.respondingUnidentifiedUnits.length > 0 && (
-        <p className="small">
-          {m.unidentifiedControlUnits(session.respondingUnidentifiedUnits.map(m.controlUnitSelector).join(", "))}
-        </p>
+        <p className="small">{m.unidentifiedControlUnits(session.respondingUnidentifiedUnits.length)}</p>
       )}
       <div className="actions">
         <button onClick={() => void scanUnits()} disabled={disabled || busy !== null} title={m.scanUnitsTitle}>

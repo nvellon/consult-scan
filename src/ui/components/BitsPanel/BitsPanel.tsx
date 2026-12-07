@@ -1,5 +1,4 @@
 import type { ParamDef, ParamValues } from "@/protocol/registers";
-import { formatValue } from "@/protocol/registers";
 import { createCx } from "@/ui/lib";
 import { m } from "@/ui/messages";
 
@@ -49,22 +48,18 @@ export function BitsPanel({
                 <div key={param.id} className={cx("bits-block")}>
                   <div className={cx("bits-head")}>
                     <span>{param.label}</span>
-                    <code>{formatValue(param, value)}</code>
                   </div>
                   {replay && value === undefined ? (
-                    <p>Switch byte missing from this sample</p>
+                    <p>Switch readings unavailable for this sample</p>
                   ) : (
                     <div className={cx("bits-grid")}>
                       {bits.map((bit) => {
                         const on = value !== undefined && ((value >> bit) & 1) === 1;
                         return (
-                          <span
-                            key={bit}
-                            className={cx(`bit ${on ? "on" : ""} ${identified ? "" : "unlabelled"}`)}
-                            title={m.bit(bit)}
-                          >
+                          <span key={bit} className={cx(`bit ${on ? "on" : ""} ${identified ? "" : "unlabelled"}`)}>
                             <span className={cx("lamp")} />
-                            {param.bitLabels?.[bit] || m.bit(bit)}
+                            {param.bitLabels?.[bit] || m.bit(bit)} ·{" "}
+                            {value === undefined ? "Unavailable" : on ? m.on : m.off}
                           </span>
                         );
                       })}

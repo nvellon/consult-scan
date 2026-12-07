@@ -39,7 +39,7 @@ export interface Messages {
   };
   errors: {
     initFailed: string;
-    unitInitFailed: (unitByte: string) => string;
+    unitInitFailed: string;
     clearNotAllowed: string;
     calibrateTooShort: (min: number, have: string) => string;
     calibrateBadInput: string;
@@ -67,8 +67,6 @@ export interface Messages {
   /** RC-104, RC-301 */
   suspect: string;
   suspectTitle: string;
-  rawTitle: string;
-  reg: string;
   on: string;
   off: string;
   // bits
@@ -91,8 +89,7 @@ export interface Messages {
   coverageTitle: string;
   coverageSummary: (values: number, registers: number, unit: string, probed: number, undocumented: number) => string;
   scanUnits: string;
-  controlUnitSelector: (selector: number) => string;
-  unidentifiedControlUnits: (selectors: string) => string;
+  unidentifiedControlUnits: (count: number) => string;
   scanningUnits: string;
   scanUnitsTitle: string;
   deepScan: string;

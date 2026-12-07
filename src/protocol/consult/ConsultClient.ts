@@ -133,6 +133,40 @@ export class ConsultClient {
     }
   }
 
+  /** ROM-111/113: read one batch and drain all trailing frames through STOP ACK. */
+  async readRomBatch(address: number, count: number): Promise<Uint8Array> {
+    if (
+      !Number.isInteger(address) ||
+      !Number.isInteger(count) ||
+      address < 0 ||
+      count < 1 ||
+      count > 8 ||
+      address + count > 0x10000
+    ) {
+      throw new RangeError("Invalid ROM read range");
+    }
+    const request: number[] = [];
+    for (let location = address; location < address + count; location++) {
+      request.push(CMD.READ_ROM, location >> 8, location & 0xff);
+    }
+
+    try {
+      await this.command(request, 2);
+      const [header] = await this.transport.read(1, this.timings.frameTimeoutMs);
+      if (header !== CMD.FRAME_START) throw new ConsultError("Invalid ROM frame header");
+      const [length] = await this.transport.read(1, this.timings.byteTimeoutMs);
+      if (length !== count) throw new ConsultError("Unexpected ROM frame length");
+      const bytes = await this.transport.read(count, this.timings.byteTimeoutMs + count * 2);
+      if (bytes.length !== count) throw new ConsultError("Incomplete ROM frame");
+      await this.halt();
+      return bytes;
+    } catch (err) {
+      await this.recover().catch(() => undefined);
+      const detail = err instanceof Error ? err.message : String(err);
+      throw new ConsultError(`ROM read at 0x${address.toString(16).padStart(4, "0").toUpperCase()} failed: ${detail}`);
+    }
+  }
+
   /** Reads one frame of the given params (single-shot). */
   async readParams(params: readonly ParamDef[]): Promise<ParamValues> {
     await this.command(registerCommand(params), 1);
@@ -231,8 +265,14 @@ export class ConsultClient {
     await this.transport.write(Uint8Array.from(request));
     // Read byte-by-byte: an unsupported register is answered with a single FE.
     const echo: number[] = [];
-    for (let i = 0; i < expected.length; i++) {
+    let leadingStopAcks = 0;
+    while (echo.length < expected.length) {
       const [b] = await this.transport.read(1, this.timings.byteTimeoutMs);
+      const i = echo.length;
+      // The FTDI reader can deliver a late STOP acknowledgement after drain().
+      // A CF inside an echo can be address data, so only skip it before the echo starts.
+      if (i === 0 && b === CMD.STOP_ACK && b !== expected[i] && leadingStopAcks++ < MAX_TRAILING_BYTES_AFTER_STOP)
+        continue;
       echo.push(b!);
       if (b === expected[i]) continue;
       if (b === CMD.INVALID) {
